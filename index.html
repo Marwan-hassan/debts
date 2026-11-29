@@ -1668,8 +1668,9 @@
 
 <script>
 const STORAGE_KEY = "smart_debt_unified_v4";
-// اختياري: يمكنك لصق رابط Firebase Realtime Database هنا لتثبيته داخل الملف بشكل دائم
-const DEFAULT_RTDB_URL = "";
+// روابط النشر والمزامنة المثبّتة افتراضياً داخل التطبيق
+const DEFAULT_SITE_BASE_URL = "https://marwan-hassan.github.io/debts/";
+const DEFAULT_RTDB_URL = "https://daftar-alduyun-1a320-default-rtdb.europe-west1.firebasedatabase.app";
 
 const DEFAULT_TPL = {
   friendly: "مرحباً {name}، نذكّرك بلطف بأن عليك مبلغ {amount} مستحق السداد لصالح {shop}. نشكرك على تعاونك 🙏",
@@ -1686,7 +1687,7 @@ let state = {
     defLimit: 2000,
     pin: null,
     lastBackupAt: null,
-    siteBaseUrl: "",
+    siteBaseUrl: DEFAULT_SITE_BASE_URL,
     rtdbUrl: DEFAULT_RTDB_URL,
     tpl: { ...DEFAULT_TPL }
   },
@@ -1927,6 +1928,7 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state.settings = Object.assign({}, state.settings, parsed.settings || {});
+      if (!state.settings.siteBaseUrl && DEFAULT_SITE_BASE_URL) state.settings.siteBaseUrl = DEFAULT_SITE_BASE_URL;
       if (!state.settings.rtdbUrl && DEFAULT_RTDB_URL) state.settings.rtdbUrl = DEFAULT_RTDB_URL;
       state.settings.tpl = Object.assign({}, DEFAULT_TPL, (parsed.settings && parsed.settings.tpl) || {});
       state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
@@ -2026,7 +2028,7 @@ function getEffectiveBaseUrl() {
   if (location.protocol === "http:" || location.protocol === "https:") {
     return location.origin + location.pathname;
   }
-  return "";
+  return DEFAULT_SITE_BASE_URL || "";
 }
 
 function buildCustomerLink(c) {
