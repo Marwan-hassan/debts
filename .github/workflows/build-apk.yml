@@ -1,0 +1,431 @@
+name: Build Smart Debt Book APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "index.html"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify index.html exists
+        run: |
+          if [ ! -f "index.html" ]; then
+            echo "Error: index.html not found in repository root!"
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Android WebView project
+        run: |
+          mkdir -p android-app/app/src/main/java/com/daftar/alduyun
+          mkdir -p android-app/app/src/main/assets
+          mkdir -p android-app/app/src/main/res/mipmap-xxxhdpi
+          mkdir -p android-app/app/src/main/res/values
+
+          cp index.html android-app/app/src/main/assets/index.html
+
+          cat << 'EOF' > android-app/settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "DaftarAlduyun"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > android-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          EOF
+
+          cat << 'EOF' > android-app/build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > android-app/app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.daftar.alduyun'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.daftar.alduyun"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              buildTypes {
+                  debug {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.11.0'
+          }
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">دفتر الديون الذكي</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:usesCleartextTraffic="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          python3 - << 'PYEOF'
+          import zlib, struct
+          W, H = 192, 192
+          rows = []
+          for y in range(H):
+              row = bytearray([0])
+              for x in range(W):
+                  dx = max(0, 28 - x, x - (W - 29))
+                  dy = max(0, 28 - y, y - (H - 29))
+                  if dx * dx + dy * dy > 28 * 28:
+                      r, g, b, a = 0, 0, 0, 0
+                  else:
+                      r, g, b, a = 15, 118, 110, 255
+                      if 46 <= x <= 146 and 36 <= y <= 156:
+                          r, g, b = 255, 255, 255
+                          if x >= 132:
+                              r, g, b = 153, 246, 228
+                          elif 58 <= x <= 122 and y in (64,65,66,67, 88,89,90,91, 112,113,114,115, 134,135,136,137):
+                              r, g, b = 15, 118, 110
+                  row.extend((r, g, b, a))
+              rows.append(bytes(row))
+          raw = b"".join(rows)
+          def chunk(tag, data):
+              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+          with open("android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "wb") as f:
+              f.write(png)
+          PYEOF
+
+          cat << 'EOF' > android-app/app/src/main/java/com/daftar/alduyun/MainActivity.java
+          package com.daftar.alduyun;
+
+          import android.app.Activity;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+
+          import androidx.webkit.WebViewAssetLoader;
+
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity {
+              private static final int FILE_CHOOSER_REQ = 1001;
+              private WebView webView;
+              private ValueCallback<Uri[]> filePathCallback;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setStatusBarColor(0xFF0F766E);
+
+                  webView = new WebView(this);
+                  setContentView(webView);
+
+                  WebSettings ws = webView.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setDatabaseEnabled(true);
+                  ws.setAllowFileAccess(false);
+                  ws.setJavaScriptCanOpenWindowsAutomatically(true);
+                  ws.setSupportMultipleWindows(false);
+
+                  final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                      .build();
+
+                  webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          return assetLoader.shouldInterceptRequest(request.getUrl());
+                      }
+
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          Uri uri = request.getUrl();
+                          if ("appassets.androidplatform.net".equals(uri.getHost())) {
+                              return false;
+                          }
+                          try {
+                              startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                          } catch (Exception e) {
+                              Toast.makeText(MainActivity.this, "تعذر فتح الرابط الخارجي", Toast.LENGTH_SHORT).show();
+                          }
+                          return true;
+                      }
+
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          String shim =
+                              "(function(){"
+                              + "if(window.__androidBridgeInit)return;"
+                              + "window.__androidBridgeInit=true;"
+                              + "const origClick=HTMLAnchorElement.prototype.click;"
+                              + "HTMLAnchorElement.prototype.click=function(){"
+                              + "  const dl=this.getAttribute('download')||this.download;"
+                              + "  const href=this.getAttribute('href')||this.href||'';"
+                              + "  if(dl&&window.AndroidBridge&&(href.startsWith('data:')||href.startsWith('blob:'))) {"
+                              + "    if(href.startsWith('data:')){"
+                              + "      const p=href.split(',');"
+                              + "      const m=(p[0].match(/:(.*?);/)||[])[1]||'application/octet-stream';"
+                              + "      window.AndroidBridge.saveBase64File(dl,m,p[1]||'');"
+                              + "      return;"
+                              + "    }"
+                              + "    fetch(href).then(r=>r.blob()).then(b=>{"
+                              + "      const rd=new FileReader();"
+                              + "      rd.onloadend=()=>{"
+                              + "        const res=String(rd.result||'');"
+                              + "        window.AndroidBridge.saveBase64File(dl,b.type||'application/octet-stream',res.split(',')[1]||'');"
+                              + "      };"
+                              + "      rd.readAsDataURL(b);"
+                              + "    }).catch(()=>{});"
+                              + "    return;"
+                              + "  }"
+                              + "  return origClick.apply(this,arguments);"
+                              + "};"
+                              + "window.print=function(){if(window.AndroidBridge)window.AndroidBridge.printPage();};"
+                              + "if(navigator.clipboard&&window.AndroidBridge){"
+                              + "  navigator.clipboard.writeText=function(t){window.AndroidBridge.copyText(String(t||''));return Promise.resolve();};"
+                              + "}"
+                              + "})();";
+                          view.evaluateJavascript(shim, null);
+                      }
+                  });
+
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                          if (MainActivity.this.filePathCallback != null) {
+                              MainActivity.this.filePathCallback.onReceiveValue(null);
+                          }
+                          MainActivity.this.filePathCallback = filePathCallback;
+                          try {
+                              Intent intent = fileChooserParams.createIntent();
+                              startActivityForResult(intent, FILE_CHOOSER_REQ);
+                              return true;
+                          } catch (Exception e) {
+                              MainActivity.this.filePathCallback = null;
+                              Toast.makeText(MainActivity.this, "تعذر فتح متصفح الملفات", Toast.LENGTH_SHORT).show();
+                              return false;
+                          }
+                      }
+                  });
+
+                  webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+              }
+
+              @Override
+              @SuppressWarnings("deprecation")
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == FILE_CHOOSER_REQ) {
+                      if (filePathCallback != null) {
+                          Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                          filePathCallback.onReceiveValue(results);
+                          filePathCallback = null;
+                      }
+                  }
+              }
+
+              @Override
+              @SuppressWarnings("deprecation")
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              private class AndroidBridge {
+                  @JavascriptInterface
+                  public void saveBase64File(String filename, String mimeType, String base64Data) {
+                      try {
+                          byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                          String safeName = (filename == null || filename.trim().isEmpty())
+                              ? ("file_" + System.currentTimeMillis())
+                              : filename.replaceAll("[\\\\/:*?\"<>|]", "_");
+                          String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                              ? "application/octet-stream"
+                              : mimeType;
+
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                              ContentValues cv = new ContentValues();
+                              cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                              cv.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                              cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                              Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                              if (uri != null) {
+                                  try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                                      if (os != null) os.write(bytes);
+                                  }
+                              }
+                          } else {
+                              File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                              if (dir != null && !dir.exists()) dir.mkdirs();
+                              File out = new File(dir, safeName);
+                              try (FileOutputStream fos = new FileOutputStream(out)) {
+                                  fos.write(bytes);
+                              }
+                          }
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ الملف في التنزيلات: " + safeName, Toast.LENGTH_LONG).show());
+                      } catch (Exception e) {
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذر حفظ الملف", Toast.LENGTH_SHORT).show());
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void printPage() {
+                      runOnUiThread(() -> {
+                          PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                          if (pm != null && webView != null) {
+                              PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("daftar-alduyun");
+                              pm.print("دفتر الديون الذكي", adapter, new PrintAttributes.Builder().build());
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void copyText(String text) {
+                      runOnUiThread(() -> {
+                          ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                          if (cm != null) {
+                              cm.setPrimaryClip(ClipData.newPlainText("text", text));
+                          }
+                      });
+                  }
+              }
+          }
+          EOF
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Build Android APK
+        working-directory: android-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK file
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk daftar-alduyun.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftar-alduyun-apk
+          path: daftar-alduyun.apk
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" daftar-alduyun.apk --clobber
+          else
+            gh release create "$TAG" daftar-alduyun.apk \
+              --title "دفتر الديون الذكي (APK)" \
+              --notes "أحدث نسخة من تطبيق دفتر الديون الذكي — يعمل بدون إنترنت 100% مع المزامنة التلقائية عبر Firebase."
+          fi
