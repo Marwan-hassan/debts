@@ -1,870 +1,729 @@
-name: Build Smart Debt Book APK
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة البائع السرية — مروان ابوعودة | أكواد تفعيل دفتر الديون الذكي</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #f0fdfa;
+      --primary-border: #99f6e4;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.55; padding-bottom: 40px; }
+    [hidden] { display: none !important; }
+    header {
+      background: linear-gradient(135deg, #0f172a, #115e59);
+      color: #fff;
+      padding: 18px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.22);
+    }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 0 14px; }
+    .hdr-title { font-size: 1.22rem; font-weight: 900; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hdr-sub { font-size: 0.82rem; opacity: 0.9; margin-top: 5px; }
+    .price-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .price-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+      padding: 3px 11px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .warn-strip {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #991b1b;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    label { display: block; font-size: 0.82rem; font-weight: 800; margin-bottom: 4px; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, textarea:focus { border-color: var(--primary); }
+    .form-group { margin-bottom: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 520px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-ghost { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid var(--primary-border); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 0.73rem; border-radius: 7px; }
+    .plan-btn {
+      padding: 13px 12px;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.35;
+    }
+    .plan-btn small {
+      font-size: 0.75rem;
+      opacity: 0.92;
+      font-weight: 700;
+    }
+    .result-box {
+      margin-top: 12px;
+      background: var(--primary-soft);
+      border: 2px dashed var(--primary);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+    .code-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: var(--primary-dark);
+      letter-spacing: 1.5px;
+      direction: ltr;
+      margin: 6px 0 10px;
+      user-select: all;
+    }
+    .msg-preview {
+      text-align: right;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      margin: 8px 0 10px;
+      background: #ffffff;
+      border: 1.5px solid var(--primary-border);
+      border-radius: 10px;
+      resize: vertical;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 0.73rem;
+      font-weight: 800;
+    }
+    .b-wait { background: #fef3c7; color: #b45309; }
+    .b-used { background: #dcfce7; color: #15803d; }
+    .b-rev { background: #fee2e2; color: #b91c1c; }
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .item-row:last-child { border-bottom: 0; }
+    .mu { color: var(--muted); font-size: 0.8rem; }
+    .footer-credit {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: none;
+      z-index: 200;
+      max-width: 92vw;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [ "main" ]
-    paths:
-      - "index.html"
-      - ".github/workflows/build-apk.yml"
+<div id="toast" class="toast"></div>
 
-permissions:
-  contents: write
+<header>
+  <div class="wrap">
+    <div class="hdr-title">🔑 لوحة البائع السرية — مروان ابوعودة</div>
+    <div class="hdr-sub">إدارة أكواد تفعيل تطبيق «دفتر الديون الذكي» — كود يُستخدم مرة واحدة ويختفي تلقائياً من Firebase</div>
+    <div class="price-pills">
+      <span class="price-pill">📅 باقة الشهر (30 يوماً): 7 شيكل</span>
+      <span class="price-pill">🗓️ باقة 3 شهور (90 يوماً): 20 شيكل</span>
+      <span class="price-pill" dir="ltr">💬 +972 59-838-8216</span>
+    </div>
+  </div>
+</header>
 
-jobs:
-  build-apk:
-    runs-on: ubuntu-latest
+<div class="wrap">
+  <div class="warn-strip">
+    ⚠️ ملف خاص بك وحدك (مروان ابوعودة): احتفظ بهذا الملف على جهازك فقط، ولا ترفعه أبداً إلى مستودع GitHub العام حتى لا يصل إليه الزبائن.
+  </div>
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+  <!-- إعداد رابط قاعدة البيانات -->
+  <div class="card">
+    <div class="card-title"><span>🔗 رابط قاعدة Firebase Realtime Database</span></div>
+    <div class="row">
+      <input id="dbUrlInput" type="url" dir="ltr" style="flex:1;" value="https://daftar-alduyun-1a320-default-rtdb.europe-west1.firebasedatabase.app" />
+      <button class="btn btn-outline btn-sm" onclick="saveDbUrl()">حفظ الرابط</button>
+    </div>
+  </div>
 
-      - name: Verify index.html exists
-        run: |
-          if [ ! -f "index.html" ]; then
-            echo "Error: index.html not found in repository root!"
-            exit 1
-          fi
+  <!-- توليد كود تفعيل جديد -->
+  <div class="card">
+    <div class="card-title"><span>✨ توليد كود تفعيل جديد (يُستخدم مرة واحدة ويختفي)</span></div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>اسم المحل أو الزبون (يظهر في الرسالة وسجلك):</label>
+        <input id="clientNameInput" type="text" placeholder="مثال: بقالة أبو أحمد" />
+      </div>
+      <div class="form-group">
+        <label>رقم واتساب الزبون (اختياري للإرسال المباشر):</label>
+        <input id="clientPhoneInput" type="tel" dir="ltr" placeholder="972590000000" />
+      </div>
+    </div>
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button class="btn btn-primary plan-btn" onclick="createCode(30, 'M1', 'باقة الشهر (30 يوماً)', '7 شيكل')">
+        <span>📅 توليد كود باقة الشهر</span>
+        <small>30 يوماً • السعر: 7 شيكل</small>
+      </button>
+      <button class="btn btn-success plan-btn" onclick="createCode(90, 'M3', 'باقة 3 شهور (90 يوماً)', '20 شيكل')">
+        <span>🗓️ توليد كود باقة 3 شهور</span>
+        <small>90 يوماً • السعر: 20 شيكل</small>
+      </button>
+    </div>
 
-      - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
+    <div class="row">
+      <input id="customDaysInput" type="number" min="1" max="3650" placeholder="مدة مخصصة بالأيام (مثلاً 365 لنفسك)" style="flex:1; min-width:160px;" />
+      <input id="customPriceInput" type="text" placeholder="السعر (اختياري، مثلاً 60 شيكل)" style="width:170px;" />
+      <button class="btn btn-outline btn-sm" onclick="createCustomCode()">توليد مدة مخصصة</button>
+    </div>
 
-      - name: Generate Android WebView project
-        run: |
-          mkdir -p android-app/app/src/main/java/com/daftar/alduyun
-          mkdir -p android-app/app/src/main/assets
-          mkdir -p android-app/app/src/main/res/mipmap-xxxhdpi
-          mkdir -p android-app/app/src/main/res/mipmap-anydpi-v26
-          mkdir -p android-app/app/src/main/res/values
+    <div id="latestCodeBox" class="result-box" hidden>
+      <div style="font-size:0.88rem; font-weight:800; color:var(--primary-dark);" id="latestCodeMeta"></div>
+      <div class="code-big" id="latestCodeVal"></div>
+      <label style="text-align:right; color:var(--primary-dark); margin-bottom:4px;">رسالة إرسال الكود للزبون (قابلة للتعديل قبل الإرسال):</label>
+      <textarea id="latestMsgPreview" class="msg-preview" rows="8"></textarea>
+      <div class="row" style="justify-content:center;">
+        <button class="btn btn-success btn-sm" onclick="sendLatestViaWa()">🟢 إرسال عبر واتساب</button>
+        <button class="btn btn-primary btn-sm" onclick="copyLatestMessage()">📋 نسخ الرسالة كاملة</button>
+        <button class="btn btn-outline btn-sm" onclick="copyLatestCode()">🔑 نسخ الكود فقط</button>
+      </div>
+    </div>
+  </div>
 
-          cp index.html android-app/app/src/main/assets/index.html
+  <!-- سجل الأكواد وفحص حالتها -->
+  <div class="card">
+    <div class="card-title">
+      <span>📜 سجل الأكواد الصادرة (<span id="codesCount">0</span>)</span>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" onclick="refreshAllCodesStatus()">🔄 تحديث الحالة من Firebase</button>
+        <button class="btn btn-outline btn-xs" onclick="exportLogJson()">⬇️ حفظ السجل</button>
+        <button class="btn btn-outline btn-xs" onclick="$('importLogFile').click()">⬆️ استعادة</button>
+        <input id="importLogFile" type="file" accept=".json" hidden onchange="importLogJson(event)" />
+      </div>
+    </div>
+    <p class="mu" style="margin-bottom:8px;">عندما يُدخل الزبون الكود في تطبيقه، يُحذف الكود فوراً من Firebase ويتحول هنا إلى <b>«✅ تم استخدامه واختفى»</b>.</p>
+    <div id="codesList"></div>
+  </div>
 
-          cat << 'EOF' > android-app/settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "DaftarAlduyun"
-          include ':app'
-          EOF
+  <!-- إدارة جهاز زبون عن بُعد (تمديد / إيقاف) -->
+  <div class="card">
+    <div class="card-title"><span>📱 إدارة اشتراك جهاز زبون عن بُعد (عبر معرّف الجهاز)</span></div>
+    <p class="mu" style="margin-bottom:8px;">اطلب من الزبون معرّف جهازه الظاهر في شاشة التطبيق (مثال: <code>DEV-8K3M9P2X</code>) لفحص اشتراكه أو تمديده أو إيقافه:</p>
+    <div class="row" style="margin-bottom:10px;">
+      <input id="lookupDevInput" type="text" dir="ltr" placeholder="DEV-XXXXXXXX" style="flex:1; text-transform:uppercase; font-weight:800;" />
+      <button class="btn btn-primary btn-sm" onclick="lookupDevice()">🔍 فحص الجهاز</button>
+    </div>
+    <div id="deviceResultBox" hidden style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px;"></div>
+  </div>
 
-          cat << 'EOF' > android-app/gradle.properties
-          org.gradle.jvmargs=-Xmx2048m
-          android.useAndroidX=true
-          EOF
+  <div class="footer-credit">
+    لوحة إدارة اشتراكات <b>دفتر الديون الذكي</b> — إدارة وتطوير: <b>مروان ابوعودة</b> (<span dir="ltr">+972 59-838-8216</span>)
+  </div>
+</div>
 
-          cat << 'EOF' > android-app/build.gradle
-          plugins {
-              id 'com.android.application' version '8.5.2' apply false
-          }
-          EOF
+<script>
+const ADMIN_STORAGE = "dftr_seller_keys_log_v1";
+const DEFAULT_DB = "https://daftar-alduyun-1a320-default-rtdb.europe-west1.firebasedatabase.app";
+const SELLER_NAME = "مروان ابوعودة";
+const SELLER_PHONE_DISPLAY = "+972 59-838-8216";
+const PLAN_PRICE_1M = "7 شيكل";
+const PLAN_PRICE_3M = "20 شيكل";
 
-          cat << 'EOF' > android-app/app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
+let adminState = {
+  dbUrl: DEFAULT_DB,
+  codes: []
+};
+let latestCreated = null;
+let currentInspectedDevice = null;
 
-          android {
-              namespace 'com.daftar.alduyun'
-              compileSdk 34
+function $(id) { return document.getElementById(id); }
 
-              defaultConfig {
-                  applicationId "com.daftar.alduyun"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
 
-              buildTypes {
-                  debug {
-                      minifyEnabled false
-                  }
-              }
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => { t.style.display = "none"; }, 2600);
+}
 
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
+function inferPrice(days, explicitPrice) {
+  if (explicitPrice) return explicitPrice;
+  if (Number(days) === 30) return PLAN_PRICE_1M;
+  if (Number(days) === 90) return PLAN_PRICE_3M;
+  return "";
+}
 
-          dependencies {
-              implementation 'androidx.webkit:webkit:1.11.0'
-          }
-          EOF
+function loadAdmin() {
+  try {
+    const raw = localStorage.getItem(ADMIN_STORAGE);
+    if (raw) {
+      const p = JSON.parse(raw);
+      adminState.dbUrl = p.dbUrl || DEFAULT_DB;
+      adminState.codes = Array.isArray(p.codes) ? p.codes : [];
+    }
+  } catch (_) {}
+  $("dbUrlInput").value = adminState.dbUrl;
+  renderCodesList();
+}
 
-          cat << 'EOF' > android-app/app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">دفتر الديون الذكي</string>
-          </resources>
-          EOF
+function saveAdmin() {
+  try { localStorage.setItem(ADMIN_STORAGE, JSON.stringify(adminState)); } catch (_) {}
+}
 
-          cat << 'EOF' > android-app/app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+function getDbUrl() {
+  return String($("dbUrlInput").value || adminState.dbUrl || DEFAULT_DB).trim().replace(/\/+$/, "");
+}
 
-              <application
-                  android:allowBackup="true"
-                  android:icon="@mipmap/ic_launcher"
-                  android:roundIcon="@mipmap/ic_launcher"
-                  android:label="@string/app_name"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:usesCleartextTraffic="false">
-                  <activity
-                      android:name=".MainActivity"
-                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+function saveDbUrl() {
+  adminState.dbUrl = getDbUrl();
+  saveAdmin();
+  showToast("✅ تم حفظ رابط قاعدة Firebase");
+}
 
-          cat << 'EOF' > android-app/app/src/main/res/values/colors.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <color name="ic_launcher_bg">#16625E</color>
-          </resources>
-          EOF
+function randomBlock(len) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  const arr = new Uint8Array(len);
+  if (window.crypto && crypto.getRandomValues) {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+  return out;
+}
 
-          cat << 'EOF' > android-app/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_bg" />
-              <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-          </adaptive-icon>
-          EOF
+function buildWaMessage(rec) {
+  const price = inferPrice(rec.days, rec.price);
+  const planLine = price ? `${rec.planLabel} — بقيمة ${price}` : rec.planLabel;
+  return [
+    `مرحباً ${rec.clientName}،`,
+    `شكراً لإتمام الدفع! تم تفعيل طلبك في تطبيق *دفتر الديون الذكي* من قِبل *${SELLER_NAME}*.`,
+    ``,
+    `📦 الباقة: ${planLine}`,
+    `🔑 كود التفعيل: ${rec.code}`,
+    ``,
+    `📌 طريقة التفعيل:`,
+    `1. شغّل الإنترنت لثوانٍ فقط أثناء إدخال الكود في التطبيق.`,
+    `2. اضغط «تفعيل الكود والدخول» وسيختفي الكود تلقائياً بعد التفعيل (صالح لمرة واحدة فقط).`,
+    `3. بعد التفعيل يعمل التطبيق بدون إنترنت طوال مدة الاشتراك، وعند انتهاء المدة تبقى جميع بياناتك محفوظة بأمان لحين التجديد.`,
+    ``,
+    `💰 أسعار باقات التجديد:`,
+    `• باقة الشهر (30 يوماً): ${PLAN_PRICE_1M}`,
+    `• باقة 3 شهور (90 يوماً): ${PLAN_PRICE_3M}`,
+    ``,
+    `للدعم الفني أو التجديد: ${SELLER_NAME} (${SELLER_PHONE_DISPLAY})`
+  ].join("\n");
+}
 
-          python3 - << 'PYEOF'
-          import base64
+async function createCode(days, prefix, planLabel, price = "") {
+  const db = getDbUrl();
+  if (!db.startsWith("https://")) return showToast("⚠️ أدخل رابط Firebase صحيحاً");
+  const clientName = $("clientNameInput").value.trim() || "زبوننا الكريم";
+  const clientPhone = $("clientPhoneInput").value.trim().replace(/\D/g, "");
+  const code = `${prefix}-${randomBlock(4)}-${randomBlock(4)}-${randomBlock(4)}`;
+  const resolvedPrice = inferPrice(days, price);
+  const fullPlanLabel = resolvedPrice && !planLabel.includes(resolvedPrice)
+    ? `${planLabel} — ${resolvedPrice}`
+    : planLabel;
 
-          b64_data = """
-          iVBORw0KGgoAAAANSUhEUgAAAbAAAAGwCAMAAAD/kMAYAAADAFBMVEX///////79///8/Pz5/Pz1
-          +frr8fPj7PDh6e3d5erb4uXY4ubr2qbvzG7ux2Hqw1rW3+PU3ODS3OHM19y8yc/sv1HrwFPrv1Xr
-          v1Trv1Prv1LrwFDrv1DqwFPqv1LqwFDqv1Div1/rvlLqvlLqvlHrvk7qvk/svU/rvVDrvU7rvE/q
-          vU/rvE3pvk/pvU/ovU3ovE3dvWLpuk3ouk3oukvnuk3nukrouEznuEznuErmuk3luUzluUnluEzk
-          uEjmt0zlt0jjt0nmtkzltkvltkjktUvktUnjtknjtUbktErjtEnjs0nis0njs0biskjgtEjhskjh
-          skbfskfgskTgsUfgsUbfsUfgsUTgsEbfsEbesEber0ber0PerkTdsUbdr0TdrkPcrUPcrUDasUna
-          rkLarULPsWGis7vcrEHbq0Haq0HaqkDZq0LXq0LYqj/ZqUHZqT7WqUDWqD7Wpz/WpzzVpT7SqEPT
-          pz7TpT/Tpj3SpDzToz3SozvPoz3Soj3RoT3RoTvQoj3QoTrNoTzQoDzPnzzPnjzPnznOnzvOnjzO
-          njnOnTnNnTrOnDjLnjnKnTbMnDjKnDfLmznLmzfKmzjLmjfKmjfKmTfJmTjJmTbKmTTJmTXImTTJ
-          mDXImDXIlzTIljPGmz/HlzXGlzXHlzPHljXGljXGljTFljTGljLFljLGlTXGlTPFlTTFlTPGlTHG
-          lDPFlDTFlDLFkzTFkzLGlDHFlDHFkzHGlDDFlC/FkzDFky/FkjDAmULElDLCkzTElDDEkzDEkjDC
-          kjC9ji2uhiusgCKoex6RoKiDkZmAiYmKflNudWxkZ0sWZF8VZWAVZF8VY18UZWA1Yl4WYl8WYl4V
-          Yl5gWzpTW1NTVUNJSzo1SFQzRFEyQ08vRlMvRFIvQ1EvQlAvQk4ZXVwcVVccU1YdUFQfTVMtRFEt
-          Q1EsQlArQk8mRE8yQEcuQE4tQE0rQU8rQE4rQE0rPkopQE4mQE0pPkwtOz8pO0QoOUMmOkUmN0El
-          NT8jMz0fNEEeMT1RNIeTAABeJklEQVR42u29eVgU17r27TaRQY4JAmJEUKJgVARxQkVxCCpOCIoK
-          SDMKImIQh2znCTUOUeMcZ41BERxABBVUIiqKgL7my3FDaIZu1AANMjUCNgLf/ayqBkyyzzn7j/fs
-          vBfrsbu6alV161U/7+e516rV1e1e8Ph/KtrxU8CB8eDAeHBgHBgPDowHB8aB8eDAeHBgHBgPDowH
-          B8aB8eDAeHBgHBgPDowHB8aB8eDAeHBgHBgPDowHB8aB8eDAeHBgHBgPDowHB8aDA+PAeHBgPDgw
-          DowHB8aDA+PAeHBgPDgwDowHB8aDA+PAeHBgPDgwDowHB8aDA+PAeHBgPDgwDowHB8aDA+PAeHBg
-          PDgwHhwYB8aDA+PBgXFgPDgwHhwYB8aDA+PBgXFgPDgwHhwYB8aDA+PBgXFgPDgwHhwYB8aDA+PB
-          gXFgPDgwHhwYB8aDA+PBgfHgwDgwHhwYDw6MA+PBgfHgwDgwHhwYDw6MA+PBgfHgwDgwHhwYDw6M
-          A+PBgfHgwDgwHhzY/zh+fv4n8ez5vyN+5sD+O1g/v3j56vVvraIQj8LC34QHa/hwTdxVKLZ9GIXi
-          YR9st97/x/e13nz96uXPzzmw/yKev3xdWFpSrJArSkpKFBUVJRUVFYqKqvIK9lpZUVGFlfKKqspq
-          2lNeplCUo6W8qqy8qryyuqqyqqSiGkcq6M34hCohyunNeODokjK0K+jNiMqKMvagNfoLsAdvLVAo
-          xN1liqLSwlcvnv+DA/vzePbiVWlVQUFOfq5MJsejAE+5vKCsACGXs3Vs4E9ZWYW8rAyb8nx2CBrQ
-          qsAOGU63XB0FdHg5LeUy+gBZyx55S9BO4fNlCLmCtcjxaQWsqagUMuPA/lxehRAXgFHk5+fT6ZPl
-          0jnNpWDNOdQonG6ZLJ+CNclkuQW0zJe1RC7bUcB25Ofk59BeHJyL/w2yHIGOLEd8srfm019Lnyq2
-          5YubJYUvn3Fgf6KvV6X0v7sgp0BZV1dbW//+fUNDw/v39PL+fW3tm1oW78WgPfUU72hBLfXvm0Ns
-          qm9pqheeYkvrZeu1+g931NblSqVgpih9+ZwD+4PdeFlKSSy3riH7afof4+mfNf7fjqfZtQVSSLqi
-          9K+hsXZ/LV75BKwhO31Qpz+Juw87/a/Hf/xHp/Rfa5GUyyr/GsT+QsD+8aKQys6b2vQ/OXGffNLp
-          84cpgzp1+ncwS69VysvLqgtf/oMDa204XpXIZTm5tQv+Q0T0YXT69GHK550+IXStW9mBrY/v1Lyj
-          mfUHH/PJn8eftLd8BIiVlVW+ffWcA2slsJelBfCBjNcnn5r0MLW0NDPr0cPSrIcZ1kzNDG0fPvIy
-          tOxjamrSg6J37160oFXTHp999hlb69Gjp6nwyrZ79zY162FKB5mamZr2Me1hyRotzXqbWmLbjI4R
-          Po1e6J3sU3qLbV27mpiYfPopyKU3KNF7K+Qp8QOBVcsKcmrT/6PTJyYDEZbmffoYm3ZHmJp+0aV7
-          ny5mDx95dxlgbo4WY6PuxsZdutBOY7YwEqK7GMas2bh7S/QUnqbYwz6zZx8EO6CnsfrAnt1/H4aG
-          PU0tXbyA7GmDDB3qVz9zYC2WvrAEjiN7UKdPTE2NzQdaQkvieezzxRdfdDfv0vvho4AuA3C+zYyM
-          zIx6GRmbmRkZ41z3NG0GZmSEbfZqBl7GPU1bAevJiBh3USPF/wMCaGRmKr4Pu1kL3meoBobNMV4S
-          f7tOC2rLi4sVhc84sJYorSoveJ/+H5+QEEwHDjTvY2nahZ1Z4y8gJuMuVgSsn6Vp924kpV69jJDR
-          zIzpnP8+zHpgH8ga94Z62KNVGOP/g6kpg9PduEerN+OvNTLsYWHWqw/egL+Z0PbpbiPxcvHyt+30
-          9F2eQlHKU2JrT19dVV67oJMlg2Rpbm7cx9K4e88uXYTkZ9zFNuXR4i5WpgSoWzdA69bbyMzY1Mi0
-          NapuzWu9jXoZm0KC6jboBurCm3v3MetlxrKmsTGE1SxNI2NT495Gxr169ejV28yYdEYp0lIikbi4
-          SPwhsbzi4tJ//wjVXwbY81dvqyvqagd9yiqJOSUw2AL2f93Q0FAE9pWhVZ+evX4vKCLS3eh/EF3U
-          b+jGmHfrBVUZdTP8rBv9YdDQbkiLLt26GRv2AFQXHxCTuHp9Pii7oEhW8u/3iX8hYNUVFfXZnSwJ
-          VU9jS1PYAlMUL3Pj7oZdDY3UwCwtu1MFM2MBhfWmF4SJSTcxu1GzUfMBf8iWFL17m/Xu2rubID0A
-          Q3Tt1ru3kakZlr2M6fO7fUai7D7GT+Ip8XR1meXU6VdlfvHb1xxYa2CK+sxO1uamPZkztDQ1N/3C
-          2Lgv8qGJYQ+UFAYMFHvSCTVqDcMQLt7wMwGIemH25yJju8DGCJC6dfvsM5IarXXtZtQbCRR7utEh
-          PZBTe/c1toa6PD0lc5ynzx30VJWv4MCaLeKzZ69KFIr3mZ26AFBPS7L1iD59unfphozY1QTJS0yJ
-          qDytaNDZBiwTymkmf2TzT5AxSpCVCYgROXpSSjQ0MibdGXfvYdSjO3puLv7eLCPOmTlv0NM6Dkwt
-          rhcvX/1WWKpQKOqzFyDg7D8xNCVylvBthoYmhqgrSImPHi02tOzR/UMWpBNDJpf/ASwhYxoxfX2G
-          t3Wl+tWVbXwG1fU2Fv0K/aeAy3TyJ2CuCBfXQZlQWDUHRrheFZaWlJQUyWRlZW9qa7Ozf81MT18w
-          aP7f/+5k+KkhCxqGYC7R0NKk54dASCs4QpBIczY0M/sztRkL7bCGAiMUx24mXZnAKDmyVCm6SpjR
-          7qP9vbxcXSWubq5zXN0HZdYpSrjCXvwMXNUlxUV5Uqk0R15WjlC+oete2ZmZKSlH7T7p2hUeEX7R
-          svuoR48CDMn0wxpAASZIhyQ+Q5OueCC5dTP5vY6MhCwJ8TH/B0fRW+Am+ESm3c/wzq4QGStd3YTD
-          uxj1gOEYKPH2knj7uFJOlHhDYcUVHNizl4XVFdWyvPwaVWN9nTI3943yXUNTU72ynLSWmfLwq0+7
-          kqcfMGCg+ahHjwMM+3Tv3r1V/frMpGtX0GKn/cOkKEYPUyMaFWxOg83dLuzAm0xYOv3sM7VAhXcA
-          KfrdXv4EbJ6XKyVFLw6M8XpVWlJVXqBqzM1KCzTQ79yxY8fO+gaBaRnS9w1Kae6b7PSUrz416d7T
-          /AvzgWQ6/A1pfKKXMas1ONUm4MWCnXKTbq2ZmcA8Cgoz6UGKEhLfZ716CTuxj6KrIYmTvV0oYCY9
-          0NrDsLvhGH8vby9viYeHp8Tbw8NnUOY7RZsH9uw1nEZJY1NWqn6Hdupoj+igbZAmrc+V5tZmPrRD
-          38vUXAAWAC/SXV2TTFCCcLoNuxnCIxr2UEtFLSKceTARbb+RmpcIjEmuhwlcB2VFwXSI/TjwMupi
-          1sUWvCTuHt6e7h4UBKy4rdew5y9LixVFTdJADVD66OMOCA0NDU0tLS1NjQ4fa6dK66Q5tZk/dBlo
-          2bOnuXn3UUxhNNIrCMkQpxbASCqApgaiBmZCV0zoSgzrprUA6yaWNkKGhGiiBqYWpyE9jE0svSEv
-          j3ke89wADA+f+Zn1PCWW5uUXNaRpte+goalBqDQ1tbR1O3furNdZV1dbo71WRp30TXaKLTpk5gDG
-          UmJPw57qGtajWzcTk88ou5mQhVDb825GdGVLAEbcDI26MT31bgHGroGZmsJgdhXf1LUZGNpNTHsY
-          OvnPQyL0cPf0dHfHUgDWxm3989clRXmNT9p10NJGaHb4GEEa09TS0dNHdNbSzKjLqU23NR9gLgJD
-          Suzeo5tRF8pe6Nx2IXomhsz49fhMJPIZ6amHIdUiph8j5h7Bo5mnIYgZmvQ0MekJXoas39y12XX0
-          MDYxMjW0g+HwkMByeHpK3H0kEh+/+ZkqueJtmx5LfFmqyFNltNPsSLg0tPQDU5+kIZ6kBhroauuC
-          mIF+4DvkxM8HDhwwwLxPd6Ef1qWLkZk4/GtiTAVH4NVbrRREF6NexKwHbLuJUa9eJJ/e6n2oWmDX
-          nd5k2s1EnQ2FjEiypHFmU0MUMC9vb4kPnp6ePt4+PgSsXlby9tWztgvs+atSRUluRw0dbW0tTYO0
-          LGWdSqWqb2xqanoPz2igo29goJ+qgu341Nq6X78vRGCmxkamvZhN7wWd9GLX9k3FHnQ3kVkvE9Ge
-          m+Ih5L1mRwJnaSRo0NS0R6vWz4y6wI6YmlEWNTUjR+9Fo1KeEJePr6Cw+iKYjrYM7HV1UWNGB+hL
-          SzutrkFVlkN95+xsdJob6utzMwz09A2ylDkN6Z/YDDD/wrinAKwPDc72IMtuaCg6czay0dvYuJsw
-          dtG1K7JkD+zsZShYC1FF6ozJXAaqnxHci2AP1ZmS3mBkgv60kzc5eshLQtD8FhIxpMSitu0Sn/9W
-          U9T0hASmmdbEZtHLcwrQ8UpPT8/MzslRSdEbU8kKahcYDrMy/6K7peEwqmFWyHG9zMjJGZJpRzEy
-          MoU4zMyMegujVF27Uc2iOkXQ6OpzNzHrfUYa7Na1azeIjDRmLIwcM3l9xtiCPvrZhqNIXsSLMSNk
-          3hI/dJyLFG0dmKIpTVNXW0tPWp7DvuwgU2bfffjw4U9302tzpOX19cqcgob0TqMHWvWDwgRgZr3M
-          mHCYkYA96NGrV082XguddWNjS8yQwCaa9jDroR4gbtU9gzrJNaIjzYD1YuoyU49jmZj2NrECJy+S
-          mI+PwIt0RsDyZW0b2Ou3FY0ZmjodtfVTpaqCnFx5gVyZnfLo0aOUh3ef1taW5+aWvwcv66EDLCz6
-          de8pXg+DYsCrCzRmynrPxoZsfNC0u1E3U0NxiNeoR8uAh3EvCPDDUatuwjiIeHHGhF1PMe4udNng
-          aLzQZfbw9Pb28PZF/cKThuz957OhqbbsEp+9eltZpdTX1NU1CAzMyFEp5WVldZl3Hz5IOPndsQUL
-          nlIxy1zQqfdIa+vBlqbdvxCnCFj2NDUShqZ6dhEnB3QzQkrsxSiR/+gFml3UswHQbmZkavbPrrS0
-          GtXvbkylz8jIyR+sPDw96Onp6UlqQ4s3AWvbKfHZy9KqfFWGRmc9/UBEWlZVWdm7zM+HDrYwhHHo
-          1GkQXRjrNHD04AFWFqY0NXEYAbMwNm2ed0OMsGqGlCbwwuk3/f14/Z9ffTY1EqYWmH0gPOPuPQ1H
-          Bfh4+npShxm0PCSe3ixB+vsjJSraeD/s2W/Vipz6J5oCMIPUuoKCd5mDJoweTVebe9N820+6jrK1
-          6m/Vu5epqaVxFzvhinMfU7IYMBO9CRnrErNNqlhmvbr0ECn1NhOndRgJh31AS43TsDlFdqPP6dKl
-          +0B/H4mPJwUkJmGwSGQ+vvMz3xGwZ20ZGHrO8vzGDH0dAyL2REUKGzTOZiCL0WNGjR4/epi1tbVV
-          XwAzNe9u94gBMzU1s6JpNEbGcBxmZgxMHytLy74wj2QbxCk4va1oqo2ZOpAVTUzZDFSo0gyfIKRD
-          NVKx3nXp7uLj7u0LWL6UD30AjRTm7+3pCWBtfizx2avSYkV+ozSVaQzA5EiJIwcPtLYeONDWerSN
-          jfWAwVaD+/fv28uoZ3dj41EEzJpNiQePbp/R1F9jOuNsQQwIC61aWtGWSMvKyqwHOsQCGLPfRS/x
-          siW7MNPduIvDQk9BXp5qlXl7z/Py8fHw5IO/7PLK25LqYmX9L08ALBXA6jI/H2wBUzh4KMXggZZW
-          VlZ9+/b6rHevXhZdGLCBln1MaZ5ab9MeJr169e1i3I1d2kf0QF2yYpPYzCwZKytLKE+QF1RJ0cOs
-          V1+iailmS7UZYTbfqEv37qMCBFDuzcDcveexDV82+MsvYL5+W12SL61Slf+SkVEuy4fCBg8dIOAa
-          ajPCeqAVnfU+PXob9xtoTimxizVaaAqcpaW5sbEpHmbGfXqhsNEMK2NjPM179TI27dsX7+pjbm7O
-          2i2xH5nUwriXcRea0ouD8Ga00Dx6Y/oYWsVHWvovWujru9DXz8/Xl14X+nmTrffx9WRDUxUVfBIO
-          smK1TJYjLVDVq+SyHChsiADLZqiNre0wCMzS0tTYvC+lyfEMmOXAPmi06Gdh0QcsCAZezK1oYf5F
-          v3549DG3sLDo/0W/L/CwshpIn4FjTOnoPn0s+qC5/xf9B1iafzGgn7kFtdFXmEzxYuoS4O+7MCgo
-          eOHChQFBC/EnKMhvoZ+/jx8b/FWVcIWR8/ittKSgrKyAvrWfB2DDkAoZsyHDhhAtcvR9vxgwcIA5
-          AetubWkJVv0szfubm/eDhCA2Y4v+5hbQDAOGhTkY9MVqvz4WFH1xOO1vji/M+w34YsAAtiYG/k8Y
-          m3afuNjf3zeIaC1cFODv7+fvTws/H0+JHwNGKfFZWwf24mdCVl1VQLdwgMIG2YybMGHCuJGshlkg
-          oX1hbgxNDBigBoYi1od01K+vcPL79u3fv78AilqhGnrpx7TWEgKXAeZoHtDPvDUrYQ3yNLX194fC
-          /BABfr4BAb7YImx+1EbA3sk5MHGQ6sXrojK6aUZ+3a+dPv/kk0+7Gpra2Fj07T9gCEw9MRjAgKUw
-          YANJYv0FJshuMJF9Lfr0E2gIMaB/v98HqHyhJjhgAD3N/xCEy9c3yNcvaGEAics/KAgIAcxfuB72
-          jpsOdVZ8VVhaTXdJkZW9eZqZ+TQ9/e6CQZ93tbWz7jJkmJUFneEBAwe2AENWpOgPlODV38LCyqIv
-          8qDY1K+vRf++zcj6ohHPvh8whMrUFJnEvoBb6TYrxD+ArEaAX0AAVgVmJDofuoLJUiKfSEryQkZ8
-          W11VKZdJKcqVde/q39dm//o0PeXuj6t6d7XqC4cwoBnYEBpZJGhIjf369LNgM/AtrSxZiuxH5a0f
-          tqysGFM4DyLY7wtAtfiD6kCxj4WZhVkfmERLM4cQYuTrGyDULn81MHXw62FCBSPPUVGclwOb2Ejx
-          vommkZYVlNM80vSUn5w+tbSwEIGRSxw8eIj1QOsB7KsSFn3Ai3lA2mgmYsUC+/r1t+jbjzVbWLH9
-          fVvR6oNtwk29tL79jW0DAgKCWE4UcAX8nhhSYhFPic9ellZXV+TlqxrrpFk0mwP959S0jKycOpVc
-          mvOmNjP9oUcX6wECMLuURwFdhg4ePBAe34qIsa+u08CG8EUXJE/m6hkvdJupCdkPKc+CtVj0I3fS
-          34JMSn8hl8LLW5gxS+8fEhC0aNFieA1fxmsxIaOlmBsDaIpAmzcdz+lrspU1TcqMVH2N9i1TSTV0
-          DZ5kvVMCWXb6Q4cvBlsPMFcDg8KGCYONQmJk3SwKIkiq6WNBTVa9xXbYkT4CQhKjlVX/vlbk9Qkb
-          /CW02Z96zMazQgjOokX+VMeC/CG2oIW+QQwXPX0DFlNKVJS27W9g/vyytKS6srE+TZ8wCTNJO2ho
-          YPFx+/aagRnvyqVvatN/sBg6YADSoPko+o7zUMqJcB4DrQVsrGdsKSJkHWMrK0tBYtTOBjoobbK6
-          Ru0WWIrIAM2ib18A6zk+JIBKmC8LevERVn0WsrUApjAGrG0rrFBRnN+YZdCuvTDlV1NLW7sjQltb
-          W0tLo4NGoFSZU5udMhEdaeTEnqPElIgYMrB1WInwWGETWVn1xiqT2ABzS6GqiS9WFuKrmRllx/59
-          LcysAkJCQuDhoSrKiMSLBqTEWMiWDFh1m1bYf74uleU1ZnRoT5OztbQ02exfmkfaUU9fv3Pnzroa
-          BjnK3Nr0iYNthlI/jCnMhjrUg4cMth74+7CyFtrYi5W1lYW10DKA6RANwjHWAy2sxDeAJonNysoH
-          vEKCAxYvDgpiSZCo+fgG+DYzg8h4SnzxolSRX5PVoQMEpaOl8bGGtj67Lmagr4cGmkdqoPukIac2
-          c761zdDBArCALjaDBY0NBjJroZIB0TArqyFiGyGxHjxEECJxZccROuth1gSuJZ0ykFYWZrOWQGFf
-          MYcRtJg8BpMZjStSP5qFBymsjX9l9vmr0pJ8pX4HHeDR0A58Am+orG9oeP/ujTTjSaAuTSQ1CKzL
-          rc38nK6MWQ+0BLCvjNlAI+EYPmwIK2fDhtGgo5UVzAi1WNHmsMFDhowYMgRr1rS0tcbLYOvBLBES
-          0iFDGGZrahpoOXExZUToizlCZgp9/PxpcMpXjcyDpURZ254i8Px1tUKVQby0NQOlTU2qMll+wZva
-          2vcNDU3vlVmBegCWpsp5//TTMS3A+gOeOJyPGGo90NZ22DA88Rhha2trYzPMdpQtPSis8bCxtR6M
-          I4aB5hACaQv5kfawToCHDLGyWxwUsGgxs/SCyIQUKPSifQPElBjEBn/bdEr8+bcqRdMTTQDTeNJU
-          Xy7LzZHnKrPT059mZma/QUcsLTA1Q1We23DXcIy1LfpixgC2ZMBIgRflxSHWLNHZWhMyqAbQrIcO
-          toaqhqGJGqGiAQMgrSHWYoZkb8IhwirLm/19g4ODggkYhW/QYmTFALa+OFhoY2VtMRuaats1rLCa
-          gOnqaOnXyeVVZQUFuQCWQnE3s1YqVSpVKnlOQ+YnY0bbDLMezGrY0oEAxpBhQRysSV2kL4rBTDa2
-          0BKUZs2AoayBi7rsqasf3jqE8ioe/ecFLwwNWbIEAlvcOhZRiOsBoq3Pb+Mp8be3JU1pmno62voZ
-          75W5dKfznOaJpJm1ypwceU5BQ/agTycPtRnMvuOc8mjlQDEj0uUyks1QFDGWFG2HUMobNgT0BsKk
-          2AwZYo1DRVmRsMBT0BTeQrCGWhPH/g5LGJhFiwIgLTwW+UJlSIvUxmD5EskA/8Xz2/xtH56/flui
-          +kVHR1cHtSqnXlVTXlZWl53y+NGjhw8f3k3/tbahoaH26aBPJo+2gdGzsO5j9+jR0gEjxXw4wFog
-          N2zgEJx/KmHDwWbICAAjmrbswrUNFSk0Dx2OI2xHAK31cAKGt0Nn9BgVohYUg0O1i16as6IYX33F
-          RjqKqtv498Oq8+tTNfR1DQINAtN+yVXSNLcFIYt8XJycvurUaUF6evqCTp+MR0a0heWwNp/UAmwo
-          VSVBaWQNhw0bZTtiyAjmI4YMGc5syIgRw4eOwhpM4vDhI1gTAbMWcIvJcahfyKIlRIScBqmJsJHQ
-          GCU1roCvQr4KIWDFbRvYs8KK4rJcAy19muRmwOYl1md+bjOYRpjMrD5lt+u1nTyaeFlbDhwywIkB
-          Y4kOCXFws/mg9EhJETyGk6QE1zhipM3IkTbMfYwYPIKM4zDBWdqwngHDNUASugSWQ204fIOaJRUk
-          UgtQV7Fg1nFu2zN/f35ZWpyvlAbq6KknktLMX2RAG5iGMU5ODg5OjuOwhXMNo2cz2PHRo2VDJwhF
-          bAilvOHMfNiMGjVs1CjbUaNGQVTU/Ro1cpTdKLuxdiMRI2xtRtjZ4s8osvr4MJthowjbKBuaO+K4
-          IjR0yZLFS5YsXYzlYohtUask+JUQLGMuXgRgipK2DezFs99KivNr6tMM2NTfJ6pyNvN3NAiMHj16
-          zGTEmNGjAQI0bGxGDoXCVg5EgrTBETY2I0ADROxHjhz7pZ0dCNmNHzF2xIiRI+xoa+xYe/svvxwx
-          dqzdWKyOtbXH2ij6XOwbPWKEnf3I0SNtJgAXgH311RJQ+yo4OCSY3KLI6yuGTEyMaOVXnJmzp58g
-          aspJExRWLgcwUoGtzejR48aNHDnaZjTK0GDkOvABsMcrB4zD7hHkBZHpRtgMH4H6NIpQjBplh4PG
-          jhg+AmFDi5F42tH2cIqRw0fYjR3BYigJkbS2aBlwsQgmKMiOwUtER8/0RblwkZAgfRczhZW2cWA/
-          vyh8W6HIq2ksz0pLfaIsk9UBGMtzI8fZjCRkQ4fbwP8NGT4Uqw6PHn89gGU1W1axEMOHjRhGCrS1
-          Q5azI0Z2IxgnprXhlBNHjBg7fMRIEKPdADxiFEOKwui19Ksly4EsNDh40aLgoKCgRcEw9dggcuQb
-          WccZjYt8F/kuoXmJ/NZFz178VqooluXIVfVKWZlcrsr8nFyFDaW9kUxiw4fSYCHO+jgCtnwwPMhQ
-          dsZH2SJ1AtOwsbZAADTDiRMVMkaEWtBGzmM0djG9UQwXtAdeDsuWosOMTnMwOY/FQXguAaIlwaS4
-          ECETLlkSEhxMQH1D+Rf6RJG9KgQy+mmpcrkADEhG2oyDvsaNBDbyF5TRxtozYKSwoZTm4EzIPYy0
-          GT6Sch7q2ZctVLDfbqSQCW1GjgD14QKpEYL8IDgba5tgdTokImCyOJjEJrQt/mqp4DZCUNqWhIQs
-          XhIqjCXyWVP0C2+FpVVVlWVyBmyQ4+TJE8aNYyWMlDaUOlaUEe2HTiSFjQNPuAqcc6Q67CAoI6lC
-          CYluqJAZ6QgBDVkTWrEb0QKTeA/xXSYCCw1lwBYHh4RQLkQgTdIFssVfLWGqC2aaY/MSOTAB2cvC
-          0pJK+pE9VWanTz817Dd09LgJE8YxP4giRafYfqz9YABbakGNo+j8jyRBUY0aOdaOvTJgkJydnb29
-          PczgKGCzp5Q4kmzjSDsBGWwjJcgh85aLuMCGIGEJcEiOSwQ+sIwhSxnAUHKPwYLC3r7iM3/ZZO1X
-          eSUK+k1E5a/p6XfvLqBppDRZo8cQVrFGDh8LvQ1GSlxqRcAAkBzF8LEjh44YC1vPEIiZ0Y76YKPG
-          jmLmfpQdegV2golkRtJulL39WOwZ5rRyKcMFWCFLFhEmcFkiJMRgel3MXkhdtFwUHMK/46weUiR9
-          va2uKEdSpOmINIKYnZ0Jbj/sX+NkhR4ZPD65fLL1S63HoGtmM0LQ15dEjgRmP5Ya4DrsBD5g8iWB
-          ITboiNlhfSy1jxyJB+uLhbCEuJT1mpeQtYDPYNvolompculX9Ie1LA0JWUa2vpoDo1uSllZXoIDJ
-          KmtUdO+i9/X1dcra9w1sHmnKflvbccRr9BgGbOXQCePGTLAZM5Z6zF9+OdaeiNiPHWUvjGuM/dIe
-          W8iI9mO/RKDvjK4zgjawHDeacI0eb2/rvyJkSciS5qAs2GpTBLYUwMTFVyEhwkgHB/b6bU25PL9M
-          1dRUlyPNysrIypLmvqNLzjm5b7Kz01MeThwBUY0ZN24MjXQstZ5AjmT0OHvGZfx4gmPH8t/IsSMY
-          vvFQF8VE8JokIPuSPcbaj2Tk8cdr9bLloaGCoJjEglvhWqpe0GDH0qUARzBRw+r5HUmp41ypyFc2
-          KTOeGHTW6NC+Xbv2Hdh93TKk7+pyaOpvyk9fIh2OGTdGADYYvCaMHjNm3JcjgWukPQ1BjaKyZQ/J
-          2TNeE0lS0Jo9DU5NYKRIY3gZZz+G4I92WrZ0WWgoaWzxksWLyRIuDVlKXJaKzCgVMlpihCxbyoC1
-          dYURr+qqqgbpk87itN/2bDIp3ThRKzDjDd2QNDtl/TBSFathAIaVCePGj7YnPPbondkLhQqlSsx+
-          eIwQkFFSnGBvZztirDD08SWM53gS2dKVK1cuQyxftrQlWq9/EMKOZfP5LWRfPCusrihSNTzRpJmk
-          HdikRPVUUi2NDh0MMt4X5NZm3nUYx4DZ0ODvYLZqj6QIWJDNl8zDjxYGeUeMYOVKSICghRpnP2Es
-          iQ17kEMnjCFco/xXLwexlcsRy5b9F4yEtWXC9jJSWBt3iT+/LK3Ir8k1aNeB7vOrqanFpv7q6LLb
-          kep31tXUfFJfXlCbPh850X7cGAK2euRkJEcULzC0J5dhD60Bgj0pzt4exyEmAdFY+/HYmjRhwqRJ
-          aBtvzzIkOczRNnNWL12+cpkgstBly9DfCg1FhlzWKkKZ5WC4QpYhWy4LWbKC30XgxX8WKmTlBfrt
-          tEhUdAdZgNPW0dHR1mL3I9U3MNBJa4DE5qNkAcNoAjZ68vjx4yeOd3AgPPYMzyTkPXWMh/zgRCZO
-          mjRpvMP48WPwHD9u0vjxcB8EbzyQOayArlauII0tXRoKFiEhoSsYrqXLmpdLlhHCEFJWaAjT2DI+
-          0gGBFeTUB7bT7kgTf7UNAp9kwCP+AqeYFmigq6PPJpIqCwBsMolqAgFbyYBROExqgdQMjBQGnHbq
-          Y+jpwFZJZePsJ8FhLv0atWsZKQzECBCJi1FaygqbmAHxZyUDpc6KrIa16SkCz15XF9Rk0R2aO2rq
-          p/1S11Bfr6pRod8Mhy/NSGXAUlUF7zO7Th6DM85S4sqRkyePH2PvMB4Ssm8dTESsvk2wF3GNhyFU
-          r9pBdRCZw5jRAXD0S5cuZ1RQx0CO6QprK8XKhnahiC0jYqRDWl/B+2HPf6uRNaZp6Gp31AjMbVKh
-          NyaTl7/5NTM7O/vNG6VKGghe0rrchvSuLmPGoBRBYY/XjHak69AkKpLVJDL51JUGC0CkNZYTSVVj
-          xKA1OtZh/Mjx40e7rlmxAjlxOVMYMiNWly9fQc/VhEYwIsvVsXIpM5TLVy5fSsBkbfuevy8Ka+Q0
-          kbSjlv4blaysrLysrECJrjIiPfuNVKXM+kWlzFVmLxiBlDgewGapgaFbxrwikxT1rMYA0vhJ44XN
-          caK+CJmADTscHCbRmtOKr1d8vXr1atElimhWrFjGQIHPMnpdJi6BkHCx+Jor7BnN/E3T0tPVNpC+
-          lxOv8gI2kTTl4U8gllOmUhXkKBvufuJCp3ocU9jqcQSMwmHCGIdJDMN4EpEDFDZm8iS0o3Eq2xJY
-          OeFYJwfHyRPYccGrCdfXKyj7fb38668BYtUq9orF19SIWMX8yEqGS7T/iPn8nr+va8oaM7T1dHUN
-          Un9pVJUX0Gg9m0j66BFN/X3/7t37htr0Tk40zDFunDolTnWc7EDAKNU5OUx2aBXiBlonj2fmZMzk
-          8ZMYXccJEyaMGTPKf8WK1RTLGbCVq77+IJYTQhGYmhZT2FI1sDZew169rapUGWjRRNJAmA4VUqIq
-          ++7JEwe3h23/YcGCp79mZ6YP6jTeCSWI7PoYANs4znHq1KmEZvzkMQ5jQIZUhsBiqohtogO5+klT
-          J02a4uiI1ylTcMhkSGy0y2qB1yqoZiWk9XUrYoLG1LFq5SpgW7VSrGCUNsVZU225hr0srVaostBR
-          ZtMSUzOUBXTF2WHEMCur3rafd2LxiRPZCTLsTGFrR86cSsQmEZmpk8aMd5gyaeJEPByEJvuJFGwJ
-          Yg4OAIbNaVMnTQCwyShgILZ2NZIfoKxdu2otUfsg1NuAiVwpaIx5ka/5nI4Xz357W5KnytDRZreQ
-          DXyiKpC/y1zg4jx9uoODnZOTrZXVKCcXB3R3R40aqVbYSEdHR/BiREhYWLVnfIgYa2bE7KkR/ecp
-          bOeUKVMdJzmMD4XhWE6VCvpazlKgyGhli8pa8cOqgGyZWmFFxW38K7MvS0sUeaosZEUGTEnABjnR
-          mZ802dHRxVXiMnOq06RJ4+3svyRgcIkbxjo6Tp8qUCFtETVRVFMEiBObAz2vSVOmiBsOU+0XrlsB
-          h7iWSKCArWrWkSgqypPLW0S2SliDKRFMohpYm54i8AzEKvJqlBkGbOavUk7Apk+dMslhqqOjM7Q0
-          08nZaZL9pIlf2juguzXv0eP19pQSJ06cqk58lPomTkGdgoomTZnEwoEoTXXA5xDPqVOmTZsydeok
-          93Vr1qxFPly9aq0Qq9asWrUW9Ww1uBDG1atWr8e+lYQQe1dh/9q1a6jSQWdfr5mfWdfmFca+5lxS
-          VNWoykpLJYXR3HpHJLcpBAsPZEcndl3L3n6qwxgJgE1Cs2OLhgRk4DFt6hSHKQRMFNmUSah0U1lQ
-          Ep062XEtgIHY6jUr161dvWbDmtUtwRBCUavXUlFbtYZoEUK0rgG11WtAdc3fObAXwg1JFcX5JapG
-          pfSXMrrn7yCHyRMm4Bw7TnZycqJzDr04oCihu0wKQz/MYerED4PUhZgGRlPJHX7JQE5tCcfpkyaE
-          rluH00941q8BtFWgByzUhQah1dgGL6a0liCI9JY15BhXA1h+MZ/mRlM6SooVxYqqmpoyOU3Vng6v
-          rgZGVpD8hN0kEdia8TPRq/o9L9KWo+M0h+kMzzRWt6ZMJ22JwKZOWrhuNZ16lhIRUMyqDauJF7lG
-          yn6U+tZ+TQ7y67WUI5noWN7EoQSUFNbGv9AnjNnTPNLq6uoSmkdKwFC7XBxdEMQLgploP3ai3UQA
-          GecCYGMAbPrEP4TDNHCZPl1UFOXIKYAFtQkN9vOQBteKCmN0qHTRBoCRgtaspiJGsVZQFrGC5NaS
-          CNdAgSsJWF4xB0aF7D+hMmRGIqbMHGQ33slF4ichYKSw6Q4kMSpqk70JGBqn/k5geEyDd3QkaNPU
-          wCY5TpsG1U2b4TjNccq01evWrlknxNoNmzdtXL9u04YNWKe6tm7D6rWsipErQWxYtwGxacNaetmw
-          Zs165FAoEqYjv6iUA0P84/979qqwqEQBZMpfFyygaaSfWjk52dnajhrv4EBXKx0mTXOcPMHr0eNV
-          dnOmi0KaNnX6lKnTphEiLEAL61OnO2JVWCOzAWZA6Thl+TqgAB5arN2wccOG9USD4K0DL9E1rllH
-          tNbSHhy3YS1xW0MQ15AwGbBifhv0F+Lk+lJFcUlJRZn8TTYiMzP97oIFf//7Ui9b2/Gkomk4+9PH
-          AdjKSTOd4B1nzJgzY8Z0ihnTZ850nEncZpC3nz7defrU6WyX4wwAmzqddLp4OyOB3LZ2nSAikYxa
-          VKC1VmwXA7Jagwd7B5LoauYS2/htH8SE+OI18mGFIj8PIZPLy5Xlyrpauh1p5uOUh/d8e9vZTZzi
-          PAdufsKsR48AbPJMcvbOM5wZr2kzQM9xxjSmOrL3BJIBQzKE6ZjmNMvJK2zdOgEOTv86hmqdoCNI
-          bQOJTg1LaBRW1hMzOmLNqjUrBVsvk/MaBpf4toq+aFSjampqrFe+Ub5roJvI1infQGyZKSlbbCdO
-          n8Z6ZZPhEldNmOkyc8Z05xkkpRkznGeAD8hMVweyIZbO4AiGeFANc1kTtmYDQ7GWJCOoaAOVKGFF
-          ENkaIkWta6l+bdywcf2q9axpPaXENeQS3xXL2nxKRD+ssrxMrmqqpxuCGejrdtTVNwhMTcvKbajP
-          kYJZesqWL93c5rhCLRPmPXq0ZoKrK4gBxzQGCEBcZ7uBoHMzM9oxg4GcxvZPXRaGgMmAztZt2IiV
-          jWEbCeBmorJh02bEJjEI1fp12A9LgrX1AAehrd+8ft2GTaQwRVsHBl4VhEv6xEBDfftYio81Ogem
-          Sd/lSHNrM1OWT53j5uoodpwnuEJi02c4EZdpLCXOmAmAjBeENU0AN4PaCRlSpW/YFgDbFAZgJKB1
-          QAYU6zeAk0hj/Ubs2bRuQxghW7du/Xqg3biRdoSF0RFMkhyYMDIlLy9okqYSrY86qCeT0iRFjQ4d
-          Oj/JrcuhiaRurq4zCdhcGulwcQGg2c6UDGdgOWc2JcbW6iJyzkK2RDjOWQdcW4BiHQFDCdsctjls
-          /eat6zdvFmitZ4A2rFtPWDduDKPjN20OW7deHSx3ksLeycvausIKFfKchgxNmkmqiQdI0c0udfT0
-          9TrrdtTooJ9Vn1tem+Lh6oKEOGHcrEePN0NhM51nUsyeOdOVHs7OzrOdgRTGZCaqljOENkc4wg0t
-          01czAmFMZJTbRAqbwzath6NnCoLzIK1tBjORIBmOZmDAvAr+HsBkbRzYs9clsrz6J+06aNFUUqYq
-          Epmmpo4w91dfRy+Lfil9visy4pjJZOvXT0ZKhEMEtDnQEeAgD5KmYB2JHZlD2pjpipgza6ZjyPYw
-          SGcreG2HblC2NoVRxQpbv2X9h7FxM8HbiI7Zmg2C9Cg3bqTnOuqOreMp8eeXpXKpKqOdRkdt7Y5a
-          Gpp6cBtPEKlkPrT1hHmJ9XIAc5npOEYAtsUBwGY4kn5mOCMbMq+ILtds6o3NFIw+ZUSSoYvrnJn+
-          2ykh7tixfUvY9i3bt24N27Z1Kx6bwsJ2bNmyBdVta9iWzVuQHTdvIwlu3orAArs2Y/+2TdixcROT
-          YRgUlt+2b9L8/FW1XJ6rq6Gj3VFbw+BJVo6qHgFT31AHy0g/bG9gEKgqq820kziy2YgEzNF1zpw5
-          M2a7us2ZM3v2nLmzZ6OcISfOcUe7+yyqXbOREpEMZ5PG5m0iZREZxNatG7du3Lh5I4ut5A6hn82b
-          twLK5s3btqwn54jdbHMz6Q0qg0vZvH4DkioDVtS2b3D5/HWVvDGDJpJqaafVNTWqlGUyWW52dm1t
-          Q0P9+9wMAxDLqM9tSLf1o9F7p8kEbLqnu7vE1d3VVTLHbbYbAQM4LIjfbNp0c5+NHbNnu0vmus5d
-          vZ0UFrYdktm2nnABiYBs68ZNGxmdLZvXM0JCPxp7AGz9ZjqMEiN139ANoJpHNaxtz61/VlglY3ck
-          1dbJaCqnqCqry05Pp5vI1uaWweunSevL3zTctZe4uEwWBn/XO7i6oCdGxNycwcXdTUTmClRznNFj
-          c8OW2wzanjNr6XaKTdu3byUhEadNG4kJW1DneBNJbjPhYQO9bLyXaYppcT2OWos968iAkK3PU7T1
-          qdrFTU+09DprBzbIZDQrsZxucPmIbiGbXpubU9f0Xikvb3r6uZ+Li6Oz40xSWNhUwENtmjnThRUy
-          MootAYLOsBtz5rAtR+/tzGts3xS2ndBQfdrEoG3ctIm9AONWrKI7vWHTRpYwSXobGEohc9IGDoFt
-          2U4jHW378srz1zWyxgxtfT09g4z3NbIceTkD9phmkj5Mr619U1BWXt/wtJOXxMXVBa6QFLZ5KpWm
-          mf8sgMpNDdFxJkoPKQxWA6g24Akcm4kWC7IX2KLeMpEJC4O7EPTHpEfi27g1TD0GEgZgqrYO7NXb
-          ihqpPjpdgYFPpEpVDZLiO1LYQ4r0TBSz2l/TO9n5QDNQjcsESolTXd3cXGcSM3iNmeTcRT6w+jNd
-          yM7DbgjAlm0XgG3fSh3iDaLZYMDwDNsoCokBY9ULK2FMd9ixeYOQQXGcQAzA6oqL2/bc+pelFUWq
-          NE19PYPUQBo/VNL9EhfMm00XVJbO70RXxjp1mu/j4ubqTCSQEh9tcERxcp05h3pjADZzjotrS1Z0
-          VqfIWXiZvogS4g4CBm7IeBsEKsL5h3I2bthM2U5o2Co2UgM7ausGJrRNAjCy/NQPa9vA6NsQxUWq
-          VG12C9lAg9Q6uiPpAonrDJp5ON/2k08++dTOX0JjUegZzyFgSIlz5s51g+OYMXN661xI8GbSiBR6
-          YTNcqVfmyUY4yHGQzjbjxIc1FzBhoJcpLIw1sNQnpj/oCyg3kQ0R2a7DMyxM6Di3+YmkxVX1T3S0
-          hVvI1hXk1mcu8Had5eREXWAvX29v7zk0ruuMvrDrHEca6ZgIXwgPT2Maaliuza90LQzUKIW6rdtO
-          fkOMbQjyHGQsAIeKGdaRLKmZjCSJKIx2oCONti1sB9U+9hnoYG+nlJjf1i+v0O+kV9Y0ZhhoCxNJ
-          y2RQmPssJ+Fq5PQZzjOcnZ3EYV2nmdOZwtxZlxn95Rmz4THc3ISSRlVuprMjFAa4M2H5v97TDGvH
-          jm1b8Wfbth3btn1Di23foGnXNjF2iCzZEMjWbTu2bNmxYyfad+7csQOrYLZj+5btDJiM32uq8G1F
-          tUylzEilKqakWVMLXGZNnzqFrpw4Tp8ITk4zpkNwU6dNn+k4/9HjbdPcZ7vPdp5NA77Ozm40yIEt
-          wjYH/TBQnCFMGliyB9LYSjrZtvWbbS3xzbadTGzig7gQsG/I8YdtId+4nrzj5o07BWLAt431vbcg
-          JarafEpE/Pa2pCRfplJJszIyhHmJSIhOKFlsJHcilaQZM5ynTZ8ybSalxG0z5iEhznJm41EMmtMs
-          57lsfdasObOn0+WwaXNmem7ftUutLxLXN99s244HE9SObTugI4EWKW4HaG3fKiRAGmoME9S2E8AA
-          cwd8SxgEtiOMzengwJ6/Kq0uUcjkyvp6pVyeo8wcBF6znGADZ7FS5kyDg87sguQ02Ppt0z083N1n
-          syB1CdCc585xmz13lpub83S6VDZnzqZdamA7AWY7FSq8ABQR3LptC0Bs205J8Rvspkq1XUyK2PiG
-          5c+twnIbZUWqYju2iKajzd8vkX7GuaKyqrKsWCaX5wPYrFkuLvTFFa95s2bNIukIQ7wzZjr6Pnq8
-          1dnXQ+Ixe6773LnurJa5u1FNw9KNDSGyHDn962+hsG+//XYXBb1+S7Fr92607975zfadO7Zv27Vr
-          565d23bu3rlzO/YDLx476PENaKKIfbNzByS2c9dufMSOHbu27RJSIp/mRv2x30rfvq2maYky5a8L
-          vLy8JBKJi8Tba5aTMxnEubNITwDm/+jxjjm+kJjzLDfAZMOGs93BjvZDYuzp7Dx18b4duwRG31Ja
-          w3P3t7tx6gnA7r07YTn2Mhjq2L1LsJHftKp2zfv2UiUjk8Kvh7VcGHtOMxNLKhQKWd2vgz7/3MSW
-          5v76e8+aNW82AYOa5jrPcZsJYFvm+EjmuSPmubnP83BnMW+uM/Q1G64DCnObPcMDimC09gjEdn6z
-          88PYARzbmKv4BkpiaZF4bfswdqqbdmzbSO7x75nvFGX8folMYi9evi4sKi4pLlaUZT+l4fq7CwbZ
-          2jnN954+EWbCy2uW8yznGW6OqGFbZkokrm4erQIKcweqWSwpus0FubC923aKWZCAfYNoZrWt+WUb
-          a/0G9QnAaJP4CJ0Aqm07BUvSHNt30eAvt/UsI74uLX1LXzrKy8uX5tayyM5Mpxt2PAib7ogUOW+W
-          65zZkpmoYTtmekg8PeZ+AGyeO7sIhiddb3Fevm/7LtQqQWN7dn8AqnUAClLlnj17vtnZoia1+2e6
-          bNmGwmjwV8FTIvulgerysrL8vIoaVWNjY339+4b37+qUArWUlIcBThIvVzd355nu0xkwTwAjTiKv
-          ue5u5DjcqQuN1OnmvHgPMxq79uz5lh7ffrv796R27SSrsROpbje44iACRjJjaZC61QzmDlpRQ2Mp
-          UaWoqOG/DFH4tpx+EaKxsTwrI+3Jk9TUJ2kZWdJ3DfXK3DeE7OFXzpI5bpT2ZgQgJbr6STw8fWnQ
-          ysPLC7w8gM9TrTYvD3ef777dvXs3lEXa2cNed/+zIHAgC6a7BYaCzaBtxLfCIQCMLsK3zHTwW8j+
-          /LKwurJM9r5Bmhao20GcStruY42OBqkZuQ1KJMjs9IcebnNnz6URKChsi7unh7cH/cyyt/f8+R7q
-          5Cgi8/JyDzv47b49BGmPGDjprRm1WgcYZv3hH3fv3rGLWO1uQbVbzYusPQod1bA2Dwz6KlPIlO8z
-          AjXpFrIffayeSkqzSfVTs97lSN9kp2+ZIXGH1XB1oZToTGx8fL28vWnF09vbx9PTx0ciWEd3p5XH
-          vzu454NoLSki8a3YKOzEcy8rdS2cBGl+y2QKZMQTVHd/Symxsq0rrLBEnqOUBrZnM0lpIql2x466
-          up076+np6WppaKXmFoBYioTC1dXVh2y9n8QHpOa5e3h6evggvCWA5u1NF6IlcxYTrcOHD7cmxtw9
-          M/m7vt3zh2CFTn1Yq+1vRWrfouNM41y79jDT0baBPX9ZWpSnytJup0H3IdXtqK3FmKmnkerrahhI
-          5Tm16R5Ey9XFkYC5+EsgKE+PeYDm7e3lTSypoEmgQlfJnoPfHTy4Zz9hI9vxz2KXSESExGI7I/Tt
-          9lZbrAKi5VsaCGHAytr2rYsgsPxyqdbH2h11dHW1AUtbQKWnKzAzMNB9Up9Tmznfz4+lxIBHj7a4
-          +Hn7+/gwYL4+KGSUEAHMVyLx9Jm37ru9+7/77uB33323f//Bg9/tpxU89+3b991eNO2nVgDdsw+Y
-          9u3ds28fQdmHVxbfscV3ew7u2wPs+/fv27VvL/S1lw5E0w9tPiVCYIr8dwYf63bsqKOlaZCaliWV
-          SnNycqS/ZKSlGujRL9uLt5D1AzFXF6phYa6+Pr4+nr6C0/BEAfMkm+jpi4f7198xYH8S+8VmvOw/
-          uH/v3r0H9hK+vRQtRwkbrT9ir3jE3l37AeydoqSmjf+Oc7EqSwO8OmoYZJQ1NqpqKsvoRzwamhre
-          STMCQUz/Sb2sNtNOADaTAfPz8fNRW0NPiYe7pzsBQ7gt3g997G2G0wxLTUy9sh+wGC+2JCB7W+h8
-          p97c2wIMq/hoGvxt2/2w579VFzWmaerp6mqm1tWXy2QyRbHyzdPMzMzsN29y65RpgYEZdUo285dy
-          osSVXKJrgJ+fut81Tz3Y4eEh8fDy/e7gXpb09u0/dPDI8YOHKK0hsbE8uH//ITwOHThw6ND+gwf2
-          7d+37+ChQ/sO7BeOATU6kjLfQVrSm8SgHXgr/isgJcrb+A8NFFYXNz3R1tPTNmiqKisvLyOLn53C
-          biGbWSvNVRXUNShz32cv8GMKc3WlGgaFIQ/CGPp4qqm5e8x19/T2Cju57/BhsAKDw4ePfH/4wMED
-          WN93gOLIsUNHj+Jx5CieRw4ePHLkwKEjDN+Ro8B4iOLokQMHDh4+fAiPQwf2HcLhh4Q4cIhB+yGz
-          Tt7WZ/5WFzWlacNjBEobywvKCuQFcnYL2UePUlKya3OlBeW5BeDVO9RPsPUCMKy37iyj8zwXOdF1
-          9XGo5vDhgywOM1QkloNsKZ544UU45ABQ4rF794Hm2H0ALmP3vn1opHfsxbHYvXv3IZZACVhFdduu
-          YdUljVn07T2D1Kw6lbKirIyAsZm/KSk0j/R9Q23mgk8XCQlRwlyiqw8ZeQ8RmhjePu6Lvju4nwRy
-          eB/R2L/vMAE7KLJRozqKx1FBeVge2KcmdYieWOzbvR/GkVGEvqiZdaUPMIXRNzDb9kjHs1dvKyvq
-          AyExA7ofqbSgTI6UeHfLjrUrly3f+/cF6U+fpi/o9Hmwn+DqCdjjbS5+EjHcqXjN9Zg3D51oV49d
-          +yEmUtgBQV5Y7KOHAA0ZDtkQCfDIEQBjtA6IwFhiPCRs79uPTzhA0hSz4T7S2z6hov3AfmigbY90
-          FFYW1fyiR/cNEG5wqaArzj4Sd+dZc72Wft6JZpL6r/AjXwhd+bguBrDZvj4+fv4UPjTYS6nRx9NH
-          EnYSWI6fOnHwCOrXoYOHUc4OHhGQHTl4QAB19HsqYIe/P3L8CBoJ0kGmLapnh1HLQI4IHxL0dpTi
-          0H4mvYPwKyd+EK6HteWO87NX1fI8VZa+jnAL2VSlTFaXvWBRkI+Xt6ePt8d8r4DFoX5+vhRscGoR
-          TREAPMbMz8fbx9eXBqd8/CSrj5OOjn8vFrH9h9TF7Ag9jxwmu3Hse1ADuSOHyXOAAwnt0KHmbMkI
-          wmIeaG48KggPEjsgKIxfcS5UFOeppKk6ekxh5XIC5u8z232uu/vseZ7AgR4x+fZ5LCUSMFcIDoqT
-          SDwl3jCK3vPgFyXBx4/vo1J1mKR0BC+HDh0+cpDlviMsICMUr0PM+B3AJhzivgNgekD0IlDaQcGO
-          UBJtVd1YEdu3e88+1nEuavM/+PaytKQor0aVFSjeQja37tcF3pK5NPAuIV4QE7nAeRI3dwmrYXvd
-          GC8f6nmxHpiXt5/E+zuce8poB44yER1gjmLfoX174TyOsIQIkR06fOCAoJnDrDwxgyh0zQQLT4D3
-          Ncdu5jkEYMxuoh9WXPSW31ilGshUdB+c1CdKWb4yc4GXu5ubOzQlYcOE8+i6ybx5EvqibNBjAoYk
-          6UOe3p0Bm4eEuOnkfnIa8AtCVwt4jhw4ePwws/dHxDjKSIIp1IbWw6zaHRFK1RHGjfl96jYTVWb7
-          SbSAdmAPkuJBSol8TodwQ9L8fFWjSipVyHIAjPk+GsulC8ueXl5zkSDnec1DPywYwJASSWCeEhpD
-          9PaWSPy8vz4JHscRhwnL90eOfv/9sWPfnzhx6sTJ48e/P3JCKF3k54nkkf3Hjx0/fgTPEydOHGa8
-          jlJ1E7IpetVqtmB1mFRJ3WnqCvzAL2CyrPjidWkJzXBT1NQUMWB0ecuHBjd8F/qSwrznec2d6yUR
-          gUnQK/MnG+JDzwC/AEnwiRNHTh0/cfzEMSJz4nu4CxAAs2Onjp04jOajx04cPQYsrAXtgHUSbSeO
-          HTtBzbTv2KmjeDd2gPyJQ7Aqx2FRyE5icfgIWcfdBKyIK0wU2duaKkVxURGbSOrv7+vnF+wXQEA8
-          vSA3AjbXA8BCHj/+TgKS/p6eBGzhQl9fP4nPdxAYhHTs++OkDTb2JAxD4ZwfA7ATR4VmgILKQBOc
-          Thw7eQLojp8QgbEjkCiP78dnsa4bY0UGBkpDw/6DB3/g09zUxF7QRLcSRVGxDMAGTXSa5RMSErxo
-          EYh500QbCU09pMnAoY8f75csZDnR1w9U/RYCWFgk1AUsxyEYqObUiSMknROngI1aTyGOncDi+Knj
-          ZyBCdshxypenTp1GM61AenD9x058//2ZE7TvexzC2lDchORIBH9gv73Cb3BJafH/vKS7oSsUcln5
-          rwvu3r27YMF8mmHj5eTkRcbCfbabBwELEYFJFpL6qEPt67P8LE4+A3DiNCidQM06CSonTp6gduxB
-          OTt1Bn8o0EZAKNBymiE7fuL7E98zjR0jlvQ+yp0nBLFSaTt6iEb+j7CRDn4bdOD6WZhbX1Ihl8ly
-          coUJiU/Twe3o/nVeToRqnrsHel6uIY8ALBjCWogC5onkKPFbdPzkCfIboHEaWAjS8ROnvj9+iiEE
-          jVPNARD0OC4AJeGdPn361JnTZ84cP0HZEtULn3Xy5EkYlmOnTn1/7ChLigga7/juODMd/CbNrITV
-          1FRVFeXl5SuUiLo6LN6xe8imPHy4ZbonWYyFkJNk2aPHh/xCaWwxCPULSXGh766zoHWGUiJp6Ay8
-          Ia1/T6hw0gnkcVLXmVOU5pAtjxOsEyeR/06dOXM6nFIiMuoxoTNwHFqDITn5PeVJvP97YWDkMLw+
-          S4nvFDwlvniBZFhZLi9TNTa9V+ZIs7KypDl19Q3v68qFeaQpSXMFXhJfCRR2CKJaRBYywDfIx9dz
-          08njJ4+LcersWYA5efoUOJw5c4IEd+bEmbNnzpylCgasKGinT546LWTCM4iTYHbq1MmTaDiGPyeY
-          Kk+ePg0ZkmSRGb+nTgKq2eHDh9lYYkmbNx0vC99W15Qpm5pyMlINOtPPo2todtSn+R1v3pVLc95k
-          P035yTM4KChooTD4i5SI9aCFZO39fJaHHz9+luIkwJyMDD97NvxM+NlT57Fy9lz4mdPnz50+j9Xz
-          4WfOAOeJ0+fPhJ8/f+bsWTzORkacD48+Hx4eHonn6dPnzoHkadp3Gn+Oh58HS7j9M6dPHz3G/k+c
-          EExHm/+Oc3VFZWVTXUag9sfiHWQ/Fm6aqGWQmqUskObUZj4+5BPqF0TXWABsn2docAgDiJwYRLo6
-          Q2c/HGAigSg8/Nw5OvUgdZoI0Gk/A0Znzp8hbREWHAVhnQ0PP3OO6GDrLB2KOIlDaR/+nKXXUwSL
-          nAfyJLIlgBVVt/GU+PxVqUKubMrQb99eQ0OY9KulraOrq6vTEWLTDMyqI2Ipi4KDg2iSAIDt9QwO
-          pk2En+8e8KI/ZyGf06cJASMinP7Tx063BNLjyTNs37lzkBMghZ8+xdi0jlOEiF6J3mlYRXwIdbfJ
-          4n9/6gf2C31t+8YqL0tL5OV1ge07aNKtYzvqdOyoraueRaqn11FDJ+MdbOPjr4JDg2E1AOzRDkkw
-          4UI3LdhvXeQJoXoBWDjJKvx0uKCsc4wWA4dkePrcUQA6Gc5wnTsHTiz5nRFonWGPY1TEqLJhQZBO
-          nySNnTzFzD11Bo6fpnmJFaVt+3pYYbVM9i6wnRYTlZamhoYmI8fm/tLdEvW1M+ogsb+HhIYKKfHR
-          Vvfg4FBEcPDCFdFnT55FCQvHMzL60vnzkWfFlEhx/hxK03mqUZQjwyMjUavORUSQwn48A7KR0ZeR
-          Fs+fiwg/dxLixCGEEtXwbGT4aUqN55BJw0mUp4+eIDWeJYUp2vq9pqrplr+ES1dTU88g9UkGiyep
-          BvrC/UgNAuty6jL/HhrMgAU9erTJLUgAFhoaHn028qwQ0dHRlyPBBFwuXIjAMuLCJXiK+Ahaox14
-          RkdHRrCIpAZshUdHRkXibZfO4yhYkIgIghseeTmcIjL6/I8RIn+S4MkzdzPr2vhovXA3N01tXR1d
-          be3ADKmqiUVDw/t3BdKMQH0ClqqkqdorQkSFPd7uFixIbNHBm2fJxxMvLEhJ9GAnuFlnEeqV8wAA
-          LJBYRHgE8aA3hP/I0EBZdMR5LH788cez585Q6jx/9hz7MNIeK4dnwu+2eVtPN7hszNDsrKOrZZDR
-          qCqXy/Lzy9iP5WTXvqmry0oFMalSWps+fwVLiVTDwtwW+jGFhSVEM/d+ls79GcaLnfhzP547d4FR
-          YwyQ9cLPI+WFR1yOuhhx4WLkxYsXI88gPdJbzjenTwJzIQIZ9ByOPk3tF0T0P/4oesgzvB/2orBG
-          TreQ1dXRl9bnyIQffMumrzan0y/b1ymzssrrZG9q7waECjUsAMBc/fxgQfy+TkCSu3z5cjSTyulz
-          TCvoeF04Q6soVciI5xjM8xHhp1kqvABgFyIuXLlyPvwy634hM6orHmEWPgPkfjxPWmPMSYSC6wyP
-          vNvm+2FQmALA6BayyhyprIyICbeQffhTeu0bGvFQ5pQ3pE9cEdqssO3ufn4LsYlecuTZ6PAzkYzY
-          jz+iIFEPOOIiVSLqPodjJzrRYHn6QsRFZjjO//gjZUTkR6TFSIHOGZEZuZHTZ6nxzHkAO33uIhQa
-          AY5nzl34kXx+eDjVsDYO7HWNojFDS09P1+BJOWVEubyAJpKyqb/p2bW1b97UNtSmDxJ5MZe4XYLV
-          4KCDCeAVA41EX70Ufh4OMSYGriI66vKlixGXLsF3XLp0PuL8ufOX8BoZcfHi1SsRF69cuXTpyqXz
-          yHyENSIyXPAgly7QsRfOYwcECw9y4eIFbEcwixKOI3+8ePrMuTOksLb+HWeYjqqqAgNtfV2DwNSM
-          HJVSJi+iufUPHz548PDh3fRMFLOnCz5fFhoaEhIiAtvlGewX5LsObK7C40XGxFwEjvNIe+cvRV25
-          CiOIM08IEBeIBF6RDCOuXLl25dq169euXWINl0Ajko6KuNQqrlw+j30XL164dOXij9gTfvHipUgi
-          zNxHFAdGtj5flaGpL0wkfZIhz82vy14Q5OvhPtfru6MLBtFvK9qtZr0uIiZZSmOJIBcaeTY8Cubh
-          cmTEFZx6CAKdsItQkmDcgSEGpM4TkfNR1y5d+FEgCGDsNfIygYwkpmpWwgp798UrFy9dunguAmq8
-          cvE8a0YSjfgxnANDEStRSFVpOnoGwi1kC/KLACw0ZKGfr7fH12sWz3fyXb4saGEwG53HcsXjxyf9
-          8Eq95cjwy9HRVyMjouAugAYO/mrExSj0v3DuL1+m83yeJBZBGZLxuEAJUeBCTyTNC+G0duGKGtgF
-          0hdwQ6IoeWiKuoisii71afIgHBiN1Zcq5HlN4g1JA1PL2czfkOCFfj6+QQvRQ14BP0hTAegKGECt
-          fvw4PHiF3/ZoobsMYpFIgPjvfzEc3eOrUVfPM1UJSmFqibxIfTDUOMgQoC5E0M6LlPkgs0uARu+F
-          HaGPuXRZyKbgfzECJjGClHVOGID8MeLMWbjEkuq3bf73wxTVZY05T/TFiaRymqrtt9BvYdCS4GC4
-          waAgGqenaTlBixiwyNDQNbcioyPOR16KvBYbiW5V+KWLl65ejMAj8mrEJbFI0dBF5OUr1HrxqlC1
-          Ll+6fIl8BxaXyYfAhFyOuhxx5SKJEKKMunRZUF/kZSgVRUzIrmxshPra8QSszU9ze/bb25IqRc17
-          aZp4C1nlrwsCFiKCg0EsODgA+loY5B8gpMQ1UFjoivBb0VGXLl29GhUbc/Xq1aQoGIpr165gNeoq
-          VmIAha1fvUzN17B+NSLi6qVr12gvi5irl65euXIR7ZF4C6hejboWG0UHXr12mb0IS/GtV69G0ghX
-          FAHj18NArLpEllemzJVmZFTRDS4XBAQFCeOFS5YsClq0MIjmA1BvOdRv3ePHJxYevw1gMZeAJD4+
-          PgovV67FCFguX2VG8Nq1KGq+evUSkbwkAgNaHHmNwb126crVKAImoMETBvNqS1yOvHrxcgR7I95K
-          Cjt/LhK2nqYIvG7rdySFVSxVFOVJ82tUqnxZHoD5CrxCliwJCvAPWIicSDPbgkNCKSXuDbsdH38j
-          lk5rZPytW/HRUVeukUyiLpLGmIBIVVTQIhkfJD9KaleIlhjIi9eQC5FA8WTavEifF3M15jLsCroL
-          UZEXCWYEfQ4hQ6k8Gx1NwKr5vEThZ7dL5PKSgnwZm/nLgIWEIicG+VIFW8guNwcJCouIvHcrPiE+
-          PubK1cvReMGJvxKJrChIgymIpBNFZ/zyJYCKuIxTfuUyFS8R1xVsX0ENQ6UCEsqIWKKAXUaxi7l8
-          NSrySlQENHqR6iKIRly6GgOXE50gKoxPc3vx/OWrwrfVVQq5jCaSLoA5XL5iOXW+gsgiLoLCghbS
-          9ZRQAHt4Njkh4VY8RUxUbFQUJcOkpKiopKSka1eTLlPio3R4LSk26UbizRvxUXGxsbFYXItBwYtN
-          wkusWJquXb0UwZIe8ApuPzI2Jjr2BkXMjah7sVF4Z8zVqKj4+Oj4mLhbt/hofXP84/+QytjgL4DN
-          p/BYFBLs67MwCC+hIUHCFRUGLDohISERcYueN27eSE5Kik5KupeUBG7sySI29lpScnLcTTwS78Un
-          JiSjul2Pux6XlJScFMeSHaDGEmRRmSTOq9E3ohOSExMSLt9ISIiNvRF7L/ZG4o17ifQ/5GY8B9Yc
-          Pz+DxEqr5cUgVvDm18zMTLqH7AK7+UuW+EpC1YEatpaAoW7hDz3iL8dcio4iTREj+I2oZtsQxZDE
-          3kC9i46OT7iXdPXa9aTYOEC+dzVWsH7sXa2cBuogjUZGo/zR5U4hyd64d+NGfEz8LWgs+ofMOllJ
-          aZs3HS9+/k/6MkR1VZU8LweRq3xX/75BvIfsw4cXlwavYBHq5yf5+hEBY7SIVzyMe0zMNSape0nX
-          4q6z888WEYxH3M2bcddigeFeElheT7oHYDdviJQEKbYCdi0qCYdGw3kSOOGYqKhY/D03byXGxJDC
-          +NeNhIm/1ZUVcrlS1dhAwS461+XmvmHQUlJ2hIrAQoOPP3r0kFJhPNkOkhoEERMrnPm4ayB3jbKi
-          mgDaEm7Eo87di74hZEt6b+KNWAHTh8CuwLcAWAL+O0TfIz2JuZVBjE++DafzAzcdzHAAl0JWXt+g
-          zMqg3jP6z+wesm/qlIxZ+qP9ArBQv+3RABadGJ+QGJ/IbAdObFT0jZvJCMgLtKJEgcFRXIuNiYuD
-          OBKYi4hFDUu6eTMR9eheXJKYRGFMkq+x46OQTWMpgd66gfR3L+oyXAwsR+y12PibN+LibyUkREcn
-          8K8bibwqZFVNuRmpnYU7yLZv//HHH3fQ6Bz4JKuuPjfnTW1myjZBYevORgJYwu2EhNu3bpH1uMUC
-          orl9/05yHExG8j1KeolskXgbfO6wtcT7iXfuJ9LGneTb92/fv5/M/tynNyYnJyYms8MpXd5MvH0r
-          +fbN5MQ7cXH4uJuJ9+mNMB3glSCmxDZdw2hiYomsMfdJ5/bt2n3EZpJqITQ1NTQ6aGgHZrxT5hTU
-          Zv4UyjJi+HFS2C0AS2DO4xZVHPi3mzdu3LwJqSQl30u6dw8n/cbNxISbMHq3bsRAU8nxiXfu3Lp/
-          5yb23Ec8IFKIJCC5fRuQbt6+GUfig6Fk3G4k3wTTq/ise/fwX+DejegY9PdiEu9m1hW3+RpWWFSU
-          35TRud3H7C6/NOtXT68zHnQPWR1NzUCpKudNdspSJMTgg9HhCZQSb926fSuGIp4tYwRrLvTD1NUL
-          Lp9OdyxoUIkjJCzuUPYEsJv3E5Op5sXeS4KhALW4RByTSMQSr1+LvX79OnIoK23IrVFJMczlcGB0
-          D4HivMa09h206Ray2uwOspqaWlo6bFIizSPV/4Wmuf0dCtsefTaSgMUnwpyLrGJirl+PiRVMRBIb
-          z2WnGSSuM+MIBHFUq5Lv3LwvEKMNKCkOSksS3Mr927cS7zNSJMHE2wk45vp18X8BauKVqKtRZEkj
-          o9m8xLZ+66KSPFVGe01dwqWpoSlcyAwEKT01slS6hezf0WdG+mPAopMhhPh4QWLX6SUuJomN4cYm
-          sR7wFdHf3UP3KT72RhLSGljEqeM+MCYSyWsMWBzwiXvBEV3y2wQsLk7do2bijU6Iv0Ed5zp52wb2
-          /FWprFipr0G8NPUC07Kk5SqVqk5ZIIVhDGTADAKVOW8y54eG0uTes/fUwGLUJpFF7DUy7ffuXWOd
-          aGzFXofDu5FIAxSxsQQhsRnYnTgkSLiPm8mAC5HdJFAkLqpwgtCSaEQkLjYqBh9FuGJj45OpM4eO
-          cxu/i8Dz19Wyxgzipa2VKn3fqKqRy2VvELW16IlJ0whYBptIGnr8dtQN+G3qON9OvnMn8WY8Tm0c
-          dYxZlktKppSHZMfiuqil5PtCkJNgLcl34DnuPHhAlexBMo64HwcXeP+mUNrIa9xOpHX6uPsPYDuZ
-          BONuJiTfhs/5IVNZXNzG75dYmd/0REMPwNKa6gtycvJlOcpf6ceNnmbWvqlryEpLy1Lm5mTf9dh+
-          +x7rIAHYrduiD8eJjiM0yezExolZLTFRhAMc0AllwJs3yRaSlECEqhcjhjUqbMlJkNf9ZDHu3IKf
-          J1LYc+c+qTGO/o77t9GZIGBt/CcVn7+uKaaJpLpagU05BQXyXJlcpsy8+/BhSsrdzNqCAvribI60
-          9un8tQn3HtyMPysAu5NMihEZkEjiWgoUZbtmYGqGrDkZfv8eBAZOpK6kB6ILiYuPYz04FomJt4A3
-          KekOtYElFvevXwfQ2wgBWEkbT4mKpjQtfT0dg6ymspwcGV1eyU4R7iGbWVubmyPNya3NXPDVmdv3
-          H8BoRN97/PhhPIDdui0qLI4JoDWdRBGkEDFxcWwL/S3QuEedsDt3kh4kizmUgLOD1cBIhuB1h/wk
-          JVu1Vh/cvn3n9t3sKgBr2wp7W6LK0oUlNAjMKEcFK8qXlWenPBSJZbMbQKTf/fthymIJt24xYLdw
-          6gReJC7h0QKM9YnvM+GxJVUwdLLwhgTWob5/+84DHIek+IB2q9GyugWHfzPuPlR4875AKiY5lj4T
-          nwpgt+/czS6Ty9t0Snz2srSiSJWqJd5C9hdpfr5MVnt3/tqNYas3/kRfiUhPufvDxl04yQ8eJN6K
-          jk5mwG7T+ETi7fs3yS/eVEciE9htlitbZ0lh9OIOdIdzfod4iFUskfbdpC4zFkIFI1537rD3ktbi
-          4uNhb26g8lFOvJhem68oLnnVxvthxdVlgTrqW8jWKBT5KFkraHw+NOzk0UN7d21fvTw6IfF+8j0a
-          iGoGhn5YHHXEcK5vxMTegHlPpPHd2Buxsczo01wcOufXk+JuxtyMpavOyck3k+8nUqa7IwoP+5JR
-          rhKT6cjk5J+S4+h69I3r1+Hq8bh2IzYm8UZ8YkzszWQo7CENJRa37ZTIpiUqVNLA5lvIFpUUV2Xf
-          XSZeASNuS1Ycjz4bHZuYQN91eEAXMJPjEuOuJYEOesqxwsSbqzRPiuYG0LX+yzExl2LoCvJNnPSk
-          e0B35XJUVNRPSc3ljnW87sfdI1sBwLHwFWQ0k69funb9EnglJf1EiyuXr0ZFR16+cjUWinzwU3qt
-          sqKijQOjuz5Ul6iUafrCLWSVeUWK/PdP569bISJbsWL58VvRCTeSEhNopIOAxdxHTbmXlMSGpGgq
-          wL3YpBs0S4AGEJMuEaxrbFAJp5z8Xyxdh45KSroeK3p9pD1YvpvJ95LZI+Em1MoGsB5cZ3ENvH76
-          6XrSg3tRNwhYbHzCzdsPILD6quqStu0S2dXL6uqKmkbpE6awmjyFQlGOjnKYoLDlK5ZuT7iVQJc5
-          kumCClOYcEkEVoKug6Eo3WZ9XhSlB/doFgfaE+Nh3JEBk+/DW9y5zoYQ0Ym+8+A+/WEendUxitu3
-          k2/eukU7UNeuJQEYxPZAjOS42OtR927dvoWE+LS2qqqims/8BbGKElmlSpqRlvqkplhRXlGhpO/I
-          ihlxDfGCDNBvTUi4RcAiE24k3rpFyBLi6VrY/eT7CYnJZCMegOTZ+JgYZu1v0aWv+/eTb99EHcNR
-          d+iiGA10sF5Vwm12mQWL5MR79xIB7A4+4TZKHwrbPRoHEeN+Yjxdc4u8i4RYWY3gM39fFLJ5pHmV
-          yrKcqgpFZUVVmbL26YL5i0lk6+6JJ44ugiVEsqEp2rrTrJDfRTJsIJ3tVruT49g2a7l/m1GAxNR7
-          b4uuEfHwftJP1OdCvRJ3PmQSvHVyJ/SlrKmuRk7kM39fvHhVWMJ+w7mouqKqogpRVoXuF5vt9sPd
-          uz8IsWXLlh/W/5CSot7+Y/zzPf963G0J2kjPrs0vrq6oruEKY17xxevC0tKSEoWipKSiSqWSVZXk
-          l7NZU0//EJlP//cDPfiCvLz8YpWKA2uuZC9f01S3kooylTSrSZaXnyfNV9bV17/D4x0edepQ1qG1
-          nlpb2urqauv+abAD3wnx50fU1tWy99fW1r4TXmrZ++rr3+MvwoZSBvVLpU0ZGY0VFTwlsvjHs2cv
-          Xr6C/1DUZ2mkNdTgP3R+Xr6sqKi4qKgIJa4l8osUJMViOfbQQawtvyg/v7i4CC/COgI789j78Bmy
-          IuwspkA7vauIlkXF+UXszWxbfBP7uDzhfQr0k/EsluG/j7Sm7snHGU0VfJpbS/z8f169LSlRZWm0
-          M8hSqeRSad6Hod4uKsr71yNfzeF/Es1/dT77H5GTp1DVZRi0+zirkX+h78NxDwZMt327jw3SpHWN
-          wo2Mmhp/F3/W9n8pxH/Be2maQft2H2lmqfjM398BqyhR/aLf4aN27dppGKQ+SftrRKqBZrt2f/uo
-          Q8cs9BOrObAPgdVIDbQ/bvfRR+3+UoF/z0faulk1RcX8rtqtgs0CVgVqdeyA/9AffSzER//mEP4N
-          7T7W1jIoL5IVlb7kLrH1UHCZTJWh2VlXs8PfWLRrj2T0N/wX/5v6pZ26WVgRorlJ2PpAHMJBf2vV
-          jpa/fXBYe/FvEI9u2cH+uvZ/QzrU0O2smabKU5QU/vvP0l8H2LPX1XJFXoGBlp4e3V9bUJeos4//
-          q/joX2z/8+jw4XubFdZBQ0tXX1/boExWrCj57TkH1jonKsryarJ0dfT09PXoB9Q7amt31KZXuh3w
-          7+NPmnRb7Wm1W5fadT44njXheF1aVcfvPk2bRUddPfxzdHWy6vMVJaUvucJaS+y36gq5rD5DV1tP
-          j06gDk4yPbGgdXZnYB3dVvHBxn8bOv/dG3Q+WBBz+vt1dfX0dXQyGiuqSyoKn3FgrfvOL0srFVVl
-          jVkGWh3p6xDsWxGdO4uLfy30/uUD/viOZpCaBllNlTU1JX8By/GXAka/7KyorFbU16UZ6Gqx0NT6
-          14K+S0HPf/7G/2anZvNOTXVoG6QpG8Gr5i8wkPgXA/bi59dvy8orK2oalVlpT/4CkZpK3wfNbaxR
-          1FRVvS38S5yjvxQwupVRVUV1taJMVV9f33p86H9rOEr4O4WX+nqVSlWvqinOK6uqrgGvZxzYn3j7
-          t9VV1VWVioICuUIuV1SUVVaWV1ZWVOKJ7WK6l7OMBd1ylg5h9/colsnyqYntYFGikJcJ+9gTy2Jh
-          U9xPPy+XLyvKFz8N788vKipWyAvK8CiTlymKC+R0zQBPNCuq3/724meusD8j9rLwbU1lVVVVeRUt
-          UTqUSvp9sWo8KquqK8rKKvAsL0fqrKqsrK6qqSxHVNAUNLSXVWBXOfZXVldjZ3lZJdtCmmVvQ1RW
-          0hGVZbSnolJsZFGBzerqcvq8yio88PH0qQpFcUlJaeHLZ3+RE/RXA0Y/iflbaelbdkH+bc3bP0T1
-          22ohaJUFjqSjq9l7qolslbiH2oQPokNqhHe9FY8TNtjx7Bh6CHtb/lYcU1JaWvrbq7+IvP6KwICM
-          fsb0t39rtPz1r1+/evmPZ8//OmfnLwiMMXtO8YxeacG2n9EfoYntfP681UvraHXIM/Htwgc8Ez9T
-          /Z6W97K/ovkvaw7h+L/UqflrAuPBgXFgPDgwHhwYB8aDA+PBgXFgPDgwHhwYB8aDA+PBgXFgPDgw
-          HhwYB8aDA+PBgXFgPDgwHhwYDw6MA+PBgfHgwDgwHhwYDw6MA+PBgfHgwDgwHhwYDw6MA+PBgfHg
-          wDgwHhwYDw6MA+PBgfHgwDgwHhwYDw6MA+PBgfHgwHhwYBwYDw6MBwfGgfHgwHhwYBwYDw6MBwfG
-          gfHgwHhwYBwYDw6MBwfGgfHgwHhwYBwYDw6MBwfGgfHgwHhwYBwYDw6MBwfGgwPjwHhwYDw4MA6M
-          BwfGgwPjwHhwYDw4MA6MBwfGgwPjwHhwYDw4MA6MBwfGgwPjwHhwYDw4MA6MBwfGgwPjwHhwYDw4
-          MA6Mn4L/t+L/B0bosZ4E/6ooAAAAAElFTkSuQmCC
-          """.replace("\n", "").strip()
+  const payload = {
+    days,
+    planLabel: fullPlanLabel,
+    price: resolvedPrice,
+    clientName,
+    seller: SELLER_NAME,
+    status: "unused",
+    createdAt: Date.now()
+  };
 
-          png_bytes = base64.b64decode(b64_data)
-          with open("android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "wb") as f:
-              f.write(png_bytes)
-          with open("android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png", "wb") as f:
-              f.write(png_bytes)
-          PYEOF
+  try {
+    const res = await fetch(`${db}/licenses/codes/${encodeURIComponent(code)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error("HTTP_" + res.status);
 
-          cat << 'EOF' > android-app/app/src/main/java/com/daftar/alduyun/MainActivity.java
-          package com.daftar.alduyun;
+    const record = {
+      code,
+      days,
+      planLabel,
+      price: resolvedPrice,
+      clientName,
+      clientPhone,
+      createdAt: Date.now(),
+      liveStatus: "unused"
+    };
+    adminState.codes.unshift(record);
+    saveAdmin();
+    latestCreated = record;
 
-          import android.app.Activity;
-          import android.content.ClipData;
-          import android.content.ClipboardManager;
-          import android.content.ContentValues;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Environment;
-          import android.print.PrintAttributes;
-          import android.print.PrintDocumentAdapter;
-          import android.print.PrintManager;
-          import android.provider.MediaStore;
-          import android.util.Base64;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.ValueCallback;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.Toast;
+    $("latestCodeBox").hidden = false;
+    $("latestCodeMeta").textContent = `✅ جاهز للزبون (${clientName}) — ${fullPlanLabel}`;
+    $("latestCodeVal").textContent = code;
+    $("latestMsgPreview").value = buildWaMessage(record);
+    renderCodesList();
+    showToast("✅ تم توليد الكود وحفظه في Firebase بنجاح");
+  } catch (err) {
+    showToast("❌ فشل الحفظ في Firebase — تأكد من الإنترنت ونشر قواعد licenses");
+  }
+}
 
-          import androidx.webkit.WebViewAssetLoader;
+function createCustomCode() {
+  const days = parseInt($("customDaysInput").value, 10);
+  if (!days || days < 1) return showToast("⚠️ أدخل عدد أيام صحيحاً (1 فأكثر)");
+  const customPrice = $("customPriceInput").value.trim();
+  createCode(days, "MC", `اشتراك مخصص (${days} يوماً)`, customPrice);
+}
 
-          import java.io.File;
-          import java.io.FileOutputStream;
-          import java.io.OutputStream;
+function copyText(txt, toastMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast(toastMsg));
+  } else {
+    prompt("انسخ النص:", txt);
+  }
+}
 
-          public class MainActivity extends Activity {
-              private static final int FILE_CHOOSER_REQ = 1001;
-              private WebView webView;
-              private ValueCallback<Uri[]> filePathCallback;
+function copyLatestCode() {
+  if (!latestCreated) return;
+  copyText(latestCreated.code, "🔑 تم نسخ الكود: " + latestCreated.code);
+}
 
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  getWindow().setStatusBarColor(0xFF0F766E);
+function copyLatestMessage() {
+  const msg = $("latestMsgPreview").value.trim();
+  if (!msg) return;
+  copyText(msg, "📋 تم نسخ رسالة التفعيل كاملة");
+}
 
-                  webView = new WebView(this);
-                  setContentView(webView);
+function sendLatestViaWa() {
+  if (!latestCreated) return;
+  const msg = $("latestMsgPreview").value.trim() || buildWaMessage(latestCreated);
+  const phone = latestCreated.clientPhone || "";
+  const url = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, "_blank");
+}
 
-                  WebSettings ws = webView.getSettings();
-                  ws.setJavaScriptEnabled(true);
-                  ws.setDomStorageEnabled(true);
-                  ws.setDatabaseEnabled(true);
-                  ws.setAllowFileAccess(false);
-                  ws.setJavaScriptCanOpenWindowsAutomatically(true);
-                  ws.setSupportMultipleWindows(false);
+function renderCodesList() {
+  $("codesCount").textContent = adminState.codes.length;
+  const box = $("codesList");
+  if (!adminState.codes.length) {
+    box.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لم تُصدر أي أكواد بعد.</p>`;
+    return;
+  }
+  box.innerHTML = adminState.codes.map((c, idx) => {
+    const isUsed = c.liveStatus === "used";
+    const isCancelled = c.liveStatus === "cancelled";
+    const price = inferPrice(c.days, c.price);
+    const priceTag = price ? ` (${price})` : "";
+    const badge = isCancelled
+      ? `<span class="badge b-rev">🗑️ مُلغى</span>`
+      : isUsed
+        ? `<span class="badge b-used">✅ تم استخدامه واختفى</span>`
+        : `<span class="badge b-wait">⏳ بانتظار التفعيل</span>`;
+    return `
+      <div class="item-row">
+        <div>
+          <div style="font-family:monospace; font-weight:900; font-size:0.95rem;" dir="ltr">${esc(c.code)}</div>
+          <div class="mu">${esc(c.clientName)} • ${esc(c.planLabel)}${esc(priceTag)} • ${new Date(c.createdAt).toLocaleDateString("en-GB")}</div>
+          <div style="margin-top:4px;">${badge}</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-outline btn-xs" onclick="copyCodeByIdx(${idx})">🔑 الكود</button>
+          <button class="btn btn-ghost btn-xs" onclick="copyMsgByIdx(${idx})">📋 الرسالة</button>
+          ${!isUsed && !isCancelled ? `<button class="btn btn-success btn-xs" onclick="sendWaByIdx(${idx})">💬 واتساب</button>` : ""}
+          ${!isUsed && !isCancelled ? `<button class="btn btn-danger btn-xs" onclick="cancelCodeByIdx(${idx})">إلغاء</button>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
 
-                  final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                      .build();
+function copyCodeByIdx(idx) {
+  const c = adminState.codes[idx];
+  if (c) copyText(c.code, "🔑 تم نسخ الكود");
+}
 
-                  webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+function copyMsgByIdx(idx) {
+  const c = adminState.codes[idx];
+  if (c) copyText(buildWaMessage(c), "📋 تم نسخ رسالة التفعيل كاملة");
+}
 
-                  webView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                          return assetLoader.shouldInterceptRequest(request.getUrl());
-                      }
+function sendWaByIdx(idx) {
+  const c = adminState.codes[idx];
+  if (!c) return;
+  const msg = buildWaMessage(c);
+  const phone = c.clientPhone || "";
+  const url = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, "_blank");
+}
 
-                      @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                          Uri uri = request.getUrl();
-                          if ("appassets.androidplatform.net".equals(uri.getHost())) {
-                              return false;
-                          }
-                          try {
-                              startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                          } catch (Exception e) {
-                              Toast.makeText(MainActivity.this, "تعذر فتح الرابط الخارجي", Toast.LENGTH_SHORT).show();
-                          }
-                          return true;
-                      }
+async function cancelCodeByIdx(idx) {
+  const c = adminState.codes[idx];
+  if (!c) return;
+  const db = getDbUrl();
+  try {
+    const res = await fetch(`${db}/licenses/codes/${encodeURIComponent(c.code)}.json`, { method: "DELETE" });
+    if (!res.ok) throw new Error("HTTP_" + res.status);
+    c.liveStatus = "cancelled";
+    saveAdmin();
+    renderCodesList();
+    showToast("🗑️ تم حذف الكود من Firebase ولن يعمل بعد الآن");
+  } catch (_) {
+    showToast("❌ تعذر إلغاء الكود — تحقق من الإنترنت");
+  }
+}
 
-                      @Override
-                      public void onPageFinished(WebView view, String url) {
-                          super.onPageFinished(view, url);
-                          String shim =
-                              "(function(){"
-                              + "if(window.__androidBridgeInit)return;"
-                              + "window.__androidBridgeInit=true;"
-                              + "const origClick=HTMLAnchorElement.prototype.click;"
-                              + "HTMLAnchorElement.prototype.click=function(){"
-                              + "  const dl=this.getAttribute('download')||this.download;"
-                              + "  const href=this.getAttribute('href')||this.href||'';"
-                              + "  if(dl&&window.AndroidBridge&&(href.startsWith('data:')||href.startsWith('blob:'))) {"
-                              + "    if(href.startsWith('data:')){"
-                              + "      const p=href.split(',');"
-                              + "      const m=(p[0].match(/:(.*?);/)||[])[1]||'application/octet-stream';"
-                              + "      window.AndroidBridge.saveBase64File(dl,m,p[1]||'');"
-                              + "      return;"
-                              + "    }"
-                              + "    fetch(href).then(r=>r.blob()).then(b=>{"
-                              + "      const rd=new FileReader();"
-                              + "      rd.onloadend=()=>{"
-                              + "        const res=String(rd.result||'');"
-                              + "        window.AndroidBridge.saveBase64File(dl,b.type||'application/octet-stream',res.split(',')[1]||'');"
-                              + "      };"
-                              + "      rd.readAsDataURL(b);"
-                              + "    }).catch(()=>{});"
-                              + "    return;"
-                              + "  }"
-                              + "  return origClick.apply(this,arguments);"
-                              + "};"
-                              + "window.print=function(){if(window.AndroidBridge)window.AndroidBridge.printPage();};"
-                              + "if(navigator.clipboard&&window.AndroidBridge){"
-                              + "  navigator.clipboard.writeText=function(t){window.AndroidBridge.copyText(String(t||''));return Promise.resolve();};"
-                              + "}"
-                              + "})();";
-                          view.evaluateJavascript(shim, null);
-                      }
-                  });
+async function refreshAllCodesStatus() {
+  const db = getDbUrl();
+  const pending = adminState.codes.filter(c => c.liveStatus !== "cancelled");
+  if (!pending.length) return showToast("لا توجد أكواد لفحصها");
+  showToast("🔄 جاري فحص حالة الأكواد...");
+  let changed = 0;
+  for (const c of pending) {
+    try {
+      const res = await fetch(`${db}/licenses/codes/${encodeURIComponent(c.code)}.json`, { cache: "no-store" });
+      if (res.ok) {
+        const val = await res.json();
+        const newSt = val ? "unused" : "used";
+        if (c.liveStatus !== newSt) {
+          c.liveStatus = newSt;
+          changed++;
+        }
+      }
+    } catch (_) {}
+  }
+  saveAdmin();
+  renderCodesList();
+  showToast(changed ? `✅ تم تحديث حالة ${changed} كود` : "✅ الحالة محدّثة بالكامل");
+}
 
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
-                          if (MainActivity.this.filePathCallback != null) {
-                              MainActivity.this.filePathCallback.onReceiveValue(null);
-                          }
-                          MainActivity.this.filePathCallback = filePathCallback;
-                          try {
-                              Intent intent = fileChooserParams.createIntent();
-                              startActivityForResult(intent, FILE_CHOOSER_REQ);
-                              return true;
-                          } catch (Exception e) {
-                              MainActivity.this.filePathCallback = null;
-                              Toast.makeText(MainActivity.this, "تعذر فتح متصفح الملفات", Toast.LENGTH_SHORT).show();
-                              return false;
-                          }
-                      }
-                  });
+async function lookupDevice() {
+  const devId = $("lookupDevInput").value.trim().toUpperCase();
+  if (!devId) return showToast("⚠️ أدخل معرّف الجهاز مثل DEV-XXXXXXXX");
+  const db = getDbUrl();
+  try {
+    const res = await fetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP_" + res.status);
+    const data = await res.json();
+    const box = $("deviceResultBox");
+    box.hidden = false;
+    if (!data) {
+      currentInspectedDevice = null;
+      box.innerHTML = `<p class="mu">لم يُسجّل تفعيل لهذا الجهاز (${esc(devId)}) في Firebase بعد.</p>`;
+      return;
+    }
+    currentInspectedDevice = data;
+    const exp = Number(data.expiresAt) || 0;
+    const daysLeft = Math.ceil((exp - Date.now()) / 86400000);
+    const stBadge = data.status === "revoked"
+      ? `<span class="badge b-rev">🚫 موقوف يدوياً</span>`
+      : daysLeft <= 0
+        ? `<span class="badge b-rev">⏳ منتهي</span>`
+        : `<span class="badge b-used">✅ فعّال (${daysLeft} يوم متبقي)</span>`;
+    box.innerHTML = `
+      <div style="margin-bottom:8px;">
+        <b>المحل: ${esc(data.shopName || data.clientName || "-")}</b> ${stBadge}<br/>
+        <span class="mu">معرّف الجهاز: <b dir="ltr">${esc(devId)}</b> • آخر كود: <b dir="ltr">${esc(data.lastCode || "-")}</b></span><br/>
+        <span class="mu">ينتهي بتاريخ: <b dir="ltr">${exp ? new Date(exp).toLocaleDateString("en-GB") : "-"}</b></span>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary btn-xs" onclick="extendInspectedDevice(30)">➕ تمديد شهر (7 شيكل)</button>
+        <button class="btn btn-success btn-xs" onclick="extendInspectedDevice(90)">➕ تمديد 3 شهور (20 شيكل)</button>
+        <button class="btn btn-ghost btn-xs" onclick="sendDeviceRenewalNotice()">💬 إشعار تجديد واتساب</button>
+        ${data.status === "revoked"
+          ? `<button class="btn btn-warning btn-xs" onclick="setInspectedDeviceStatus('active')">▶️ إعادة التفعيل</button>`
+          : `<button class="btn btn-danger btn-xs" onclick="setInspectedDeviceStatus('revoked')">🚫 إيقاف الاشتراك فوراً</button>`}
+      </div>
+    `;
+  } catch (_) {
+    showToast("❌ تعذر فحص الجهاز — تحقق من الإنترنت وقواعد Firebase");
+  }
+}
 
-                  webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
-              }
+async function extendInspectedDevice(addDays) {
+  if (!currentInspectedDevice) return;
+  const db = getDbUrl();
+  const base = Math.max(Date.now(), Number(currentInspectedDevice.expiresAt) || 0);
+  currentInspectedDevice.expiresAt = base + addDays * 86400000;
+  currentInspectedDevice.status = "active";
+  currentInspectedDevice.planLabel = addDays === 30
+    ? `تمديد باقة الشهر (30 يوماً — ${PLAN_PRICE_1M})`
+    : `تمديد باقة 3 شهور (90 يوماً — ${PLAN_PRICE_3M})`;
+  currentInspectedDevice.updatedAt = Date.now();
+  try {
+    const res = await fetch(`${db}/licenses/active/${encodeURIComponent(currentInspectedDevice.deviceId)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(currentInspectedDevice)
+    });
+    if (!res.ok) throw new Error();
+    showToast(`✅ تم تمديد اشتراك الجهاز ${addDays} يوماً`);
+    lookupDevice();
+  } catch (_) {
+    showToast("❌ تعذر التمديد");
+  }
+}
 
-              @Override
-              @SuppressWarnings("deprecation")
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  super.onActivityResult(requestCode, resultCode, data);
-                  if (requestCode == FILE_CHOOSER_REQ) {
-                      if (filePathCallback != null) {
-                          Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
-                          filePathCallback.onReceiveValue(results);
-                          filePathCallback = null;
-                      }
-                  }
-              }
+function sendDeviceRenewalNotice() {
+  if (!currentInspectedDevice) return;
+  const d = currentInspectedDevice;
+  const expStr = d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("en-GB") : "-";
+  const msg = [
+    `مرحباً ${d.shopName || d.clientName || "عميلنا الكريم"}،`,
+    `تم تجديد اشتراكك في تطبيق *دفتر الديون الذكي* عن بُعد من قِبل *${SELLER_NAME}* ✅`,
+    ``,
+    `📦 الباقة: ${d.planLabel || "تجديد اشتراك"}`,
+    `📅 ساري حتى تاريخ: ${expStr}`,
+    `📱 معرّف الجهاز: ${d.deviceId}`,
+    ``,
+    `افتح التطبيق واضغط «🔄 تحقق من التجديد» أثناء وجود الإنترنت ليفتح فوراً بجميع بياناتك المحفوظة.`,
+    ``,
+    `💰 أسعار الباقات: شهر (${PLAN_PRICE_1M}) | 3 شهور (${PLAN_PRICE_3M})`,
+    `للتواصل: ${SELLER_NAME} (${SELLER_PHONE_DISPLAY})`
+  ].join("\n");
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+}
 
-              @Override
-              @SuppressWarnings("deprecation")
-              public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
-              }
+async function setInspectedDeviceStatus(newStatus) {
+  if (!currentInspectedDevice) return;
+  const db = getDbUrl();
+  currentInspectedDevice.status = newStatus;
+  currentInspectedDevice.updatedAt = Date.now();
+  try {
+    const res = await fetch(`${db}/licenses/active/${encodeURIComponent(currentInspectedDevice.deviceId)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(currentInspectedDevice)
+    });
+    if (!res.ok) throw new Error();
+    showToast(newStatus === "revoked" ? "🚫 تم إيقاف اشتراك الجهاز — سيُغلق فور اتصاله بالنت" : "✅ تم إعادة تفعيل الجهاز");
+    lookupDevice();
+  } catch (_) {
+    showToast("❌ تعذر تحديث الحالة");
+  }
+}
 
-              private class AndroidBridge {
-                  @JavascriptInterface
-                  public void saveBase64File(String filename, String mimeType, String base64Data) {
-                      try {
-                          byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-                          String safeName = (filename == null || filename.trim().isEmpty())
-                              ? ("file_" + System.currentTimeMillis())
-                              : filename.replaceAll("[\\\\/:*?\"<>|]", "_");
-                          String safeMime = (mimeType == null || mimeType.trim().isEmpty())
-                              ? "application/octet-stream"
-                              : mimeType;
+function exportLogJson() {
+  const blob = new Blob([JSON.stringify(adminState, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "سجل_اكواد_مروان_ابوعودة_" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+}
 
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                              ContentValues cv = new ContentValues();
-                              cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                              cv.put(MediaStore.Downloads.MIME_TYPE, safeMime);
-                              cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                              Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                              if (uri != null) {
-                                  try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                                      if (os != null) os.write(bytes);
-                                  }
-                              }
-                          } else {
-                              File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                              if (dir != null && !dir.exists()) dir.mkdirs();
-                              File out = new File(dir, safeName);
-                              try (FileOutputStream fos = new FileOutputStream(out)) {
-                                  fos.write(bytes);
-                              }
-                          }
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ الملف في التنزيلات: " + safeName, Toast.LENGTH_LONG).show());
-                      } catch (Exception e) {
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذر حفظ الملف", Toast.LENGTH_SHORT).show());
-                      }
-                  }
+async function importLogJson(e) {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (Array.isArray(data.codes)) {
+      adminState.codes = data.codes;
+      if (data.dbUrl) adminState.dbUrl = data.dbUrl;
+      saveAdmin();
+      loadAdmin();
+      showToast("✅ تمت استعادة سجل الأكواد");
+    }
+  } catch (_) {
+    showToast("❌ ملف غير صالح");
+  }
+}
 
-                  @JavascriptInterface
-                  public void printPage() {
-                      runOnUiThread(() -> {
-                          PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                          if (pm != null && webView != null) {
-                              PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("daftar-alduyun");
-                              pm.print("دفتر الديون الذكي", adapter, new PrintAttributes.Builder().build());
-                          }
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void copyText(String text) {
-                      runOnUiThread(() -> {
-                          ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                          if (cm != null) {
-                              cm.setPrimaryClip(ClipData.newPlainText("text", text));
-                          }
-                      });
-                  }
-              }
-          }
-          EOF
-
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          fi
-
-      - name: Build Android APK
-        working-directory: android-app
-        run: gradle assembleDebug --no-daemon
-
-      - name: Prepare APK file
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk daftar-alduyun.apk
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: daftar-alduyun-apk
-          path: daftar-alduyun.apk
-
-      - name: Publish APK to GitHub Releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="latest"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" daftar-alduyun.apk --clobber
-          else
-            gh release create "$TAG" daftar-alduyun.apk \
-              --title "دفتر الديون الذكي (APK)" \
-              --notes "أحدث نسخة من تطبيق دفتر الديون الذكي — يعمل بدون إنترنت 100% مع المزامنة التلقائية عبر Firebase."
-          fi
+loadAdmin();
+</script>
+</body>
+</html>
