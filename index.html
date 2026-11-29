@@ -1,0 +1,5192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="دفتر الديون" />
+  <title>دفتر الديون الذكي</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #f0fdfa;
+      --primary-border: #99f6e4;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fca5a5;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --warning-border: #fde68a;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    [hidden] { display: none !important; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body.privacy-blur > *:not(#lockScreen):not(#toast) {
+      filter: blur(14px);
+    }
+
+    body.search-focus header,
+    body.search-focus #botCard,
+    body.search-focus #custToolsRow,
+    body.search-focus #custPillsRow,
+    body.search-focus nav.bottom-nav {
+      display: none !important;
+    }
+
+    body.search-focus .container {
+      padding-top: 10px;
+    }
+
+    body.portal-active header,
+    body.portal-active .container,
+    body.portal-active nav.bottom-nav {
+      display: none !important;
+    }
+
+    /* Header with smooth fade on scroll */
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22);
+      will-change: transform, opacity;
+      transition: transform 0.12s ease-out, opacity 0.12s ease-out;
+    }
+
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .app-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .offline-badge {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .icon-pill-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border: 0;
+      border-radius: 99px;
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sync-pill {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s, transform 0.12s;
+    }
+    .sync-pill:active { transform: scale(0.96); }
+    .sync-pill.pending {
+      background: #f59e0b;
+      color: #fff;
+      border-color: #fde68a;
+    }
+    .sync-pill.syncing {
+      background: #0284c7;
+      color: #fff;
+      border-color: #bae6fd;
+      animation: syncPulse 1.2s ease-in-out infinite;
+    }
+    .sync-pill.synced {
+      background: rgba(22, 163, 74, 0.34);
+      border-color: rgba(187, 247, 208, 0.55);
+    }
+    @keyframes syncPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.68; }
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .kpis { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 11px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      opacity: 0.92;
+      display: block;
+    }
+
+    .kpi-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: block;
+      margin-top: 2px;
+    }
+
+    .kpi-val.warn-txt { color: #fde68a; }
+    .kpi-val.danger-txt { color: #fecaca; }
+
+    /* Main Container */
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bot-box {
+      background: linear-gradient(to left, var(--primary-soft), #ffffff);
+      border: 1.5px solid var(--primary-border);
+    }
+
+    .bot-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row > input, .row > select { flex: 1; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.94rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s, filter 0.12s;
+      white-space: nowrap;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:hover { filter: brightness(0.96); }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-ghost {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border: 1px solid var(--primary-border);
+    }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 0.73rem; border-radius: 7px; }
+    .btn-icon {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      flex: none;
+    }
+
+    @media (max-width: 400px) {
+      .btn-icon { width: 30px; height: 30px; font-size: 0.86rem; }
+    }
+
+    .bot-feedback {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bot-feedback.success {
+      display: flex;
+      background: var(--success-bg);
+      color: #15803d;
+      border: 1px solid var(--success-border);
+    }
+
+    .bot-feedback.error {
+      display: flex;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+
+    /* Search Bar & Focus Mode */
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .search-cancel { display: none; }
+    body.search-focus .search-cancel { display: inline-flex; }
+
+    /* Filter Pills & Sort */
+    .pills-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      flex: 1;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .pills::-webkit-scrollbar { display: none; }
+
+    .pill {
+      flex: none;
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pill.on {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .sort-select {
+      width: auto;
+      min-width: 125px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 460px) {
+      .tools-grid { grid-template-columns: 1fr 1fr; }
+      .tools-grid .span2 { grid-column: 1 / -1; }
+    }
+
+    /* Customer Card */
+    .cust-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .cust-card.over-limit {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+
+    .cust-main {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .cust-name {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      word-break: break-word;
+    }
+
+    .cust-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .badge {
+      font-size: 0.69rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .b-neg { background: #fee2e2; color: #b91c1c; }
+    .b-warn { background: #fef3c7; color: #b45309; }
+    .b-pos { background: #dcfce7; color: #15803d; }
+    .b-info { background: #e0f2fe; color: #0369a1; }
+    .b-mu { background: #f1f5f9; color: #475569; }
+
+    /* Progress Bar */
+    .bar-wrap {
+      margin-top: 6px;
+      max-width: 240px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      background: var(--success);
+      border-radius: 99px;
+    }
+
+    .bar.w > i { background: var(--warning); }
+    .bar.n > i { background: var(--danger); }
+
+    /* RTL End: Balance to the right, Quick Action buttons at far left */
+    .cust-end {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .cust-amount {
+      font-size: 1.02rem;
+      font-weight: 900;
+      white-space: nowrap;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .neg { color: var(--danger); }
+    .pos { color: var(--success); }
+    .warn { color: var(--warning); }
+
+    .quick-acts {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    /* Phone Input Group & WhatsApp Check Box */
+    .phone-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .phone-row input {
+      flex: 1;
+      direction: ltr;
+      text-align: left;
+      letter-spacing: 0.5px;
+      font-weight: 700;
+    }
+
+    .phone-row select {
+      width: auto;
+      min-width: 148px;
+      flex: none;
+      font-weight: 700;
+    }
+
+    .wa-box {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      font-size: 0.78rem;
+    }
+
+    .wa-box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .wa-actions {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .wa-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .wa-btn.open-wa { background: #ecfdf5; border-color: #86efac; color: #166534; }
+    .wa-btn.active-yes { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .wa-btn.active-no { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+    .wa-note {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    .auto-dup-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-weight: 700;
+      margin-inline-start: 6px;
+    }
+
+    /* Quick Amount Chips */
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0 10px;
+    }
+
+    .chip {
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border: 1px solid var(--primary-border);
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .chip.full-pay {
+      background: var(--success-bg);
+      color: #15803d;
+      border-color: var(--success-border);
+    }
+
+    /* Logs & Tables */
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .log-item:last-child { border-bottom: 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-tile {
+      border-radius: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .stat-tile.red { background: var(--danger-bg); border-color: var(--danger-border); color: #991b1b; }
+    .stat-tile.green { background: var(--success-bg); border-color: var(--success-border); color: #166534; }
+    .stat-tile.teal { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-dark); }
+    .stat-tile span { font-size: 0.72rem; display: block; opacity: 0.9; }
+    .stat-tile b { font-size: 1.05rem; display: block; margin-top: 2px; }
+
+    /* Bulk Manage Rows */
+    .bulk-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+
+    .bulk-sub-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    /* Fixed Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 70;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      box-shadow: 0 -3px 12px rgba(15, 23, 42, 0.07);
+    }
+
+    .nav-btn {
+      background: none;
+      border: 0;
+      padding: 9px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.73rem;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-top: 2.5px solid var(--primary);
+    }
+
+    .nav-icon { font-size: 1.2rem; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 120;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 16px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.28);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h3 {
+      font-size: 1.02rem;
+      color: var(--primary-dark);
+    }
+
+    .form-group { margin-bottom: 11px; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    /* Tabs inside modals */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.on {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .bulk-check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bulk-check-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .bulk-check-left input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--primary);
+      flex: none;
+      cursor: pointer;
+    }
+
+    /* Permanent Customer Link Box */
+    .link-card {
+      background: linear-gradient(to left, #f0fdfa, #f8fafc);
+      border: 1.5px solid var(--primary-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .link-url-box {
+      direction: ltr;
+      text-align: left;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-all;
+      margin: 8px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Customer Public Portal View */
+    #portalView {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .portal-hero {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      border-radius: 16px;
+      padding: 18px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 22px rgba(15, 118, 110, 0.25);
+    }
+
+    .portal-balance {
+      font-size: 2rem;
+      font-weight: 900;
+      margin: 8px 0 4px;
+    }
+
+    .preview-banner {
+      background: #fef3c7;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    /* Lock Screen */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 250;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lock-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 20px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      z-index: 300;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    /* Statement Print Area */
+    #printArea { display: none; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #printArea, #printArea * { visibility: visible !important; }
+      #printArea {
+        display: block !important;
+        position: absolute;
+        inset: 0;
+        background: #fff;
+        color: #000;
+        padding: 20px;
+      }
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-size: 0.85rem;
+      margin: 6px 0;
+    }
+
+    .mu { color: var(--muted); font-size: 0.82rem; }
+
+    /* Reports & Offline Bar Chart */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 560px) {
+      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-tile.amber {
+      background: var(--warning-bg);
+      border-color: var(--warning-border);
+      color: #92400e;
+    }
+    .chart-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 10px 8px;
+      margin: 12px 0;
+    }
+    .chart-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .legend-items {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-inline-end: 4px;
+      vertical-align: middle;
+    }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 6px;
+      height: 145px;
+      padding-top: 16px;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+    .chart-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .chart-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      width: 100%;
+      max-width: 34px;
+      height: 112px;
+      justify-content: center;
+    }
+    .chart-bar {
+      flex: 1;
+      border-radius: 5px 5px 0 0;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+    .chart-bar.debt { background: #ef4444; }
+    .chart-bar.pay { background: #16a34a; }
+    .chart-lbl {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 6px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .chart-sub-val {
+      font-size: 0.63rem;
+      color: var(--muted);
+      direction: ltr;
+      margin-top: 1px;
+    }
+
+    /* QR Code Modal */
+    .qr-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    #qrCanvas {
+      background: #fff;
+      border-radius: 12px;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      max-width: 240px;
+      width: 100%;
+      height: auto;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    .tx-act-btns {
+      display: flex;
+      gap: 4px;
+      flex: none;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- شاشة قفل PIN -->
+<div id="lockScreen" hidden>
+  <div class="lock-card">
+    <div style="font-size:2.6rem; margin-bottom:6px;">🔒</div>
+    <h3 style="margin-bottom:10px; color:var(--primary-dark);">دفتر الديون الذكي</h3>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="أدخل رمز PIN" style="text-align:center; font-size:1.2rem; letter-spacing:6px;" />
+    <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="tryUnlock()">دخول</button>
+    <div id="pinErr" style="color:var(--danger); font-size:0.8rem; margin-top:8px; min-height:20px;"></div>
+  </div>
+</div>
+
+<!-- بوابة حساب الزبون (للقراءة فقط / معاينة) -->
+<div id="portalView" hidden></div>
+
+<!-- الهيدر العلوي المتلاشي -->
+<header id="mainHeader">
+  <div class="header-inner">
+    <div class="header-top">
+      <div class="app-title">📒 <span id="hdrShopName">دفتر الديون الذكي</span></div>
+      <div class="header-badges">
+        <span class="offline-badge">👥 <span id="hdrCustCount">0</span></span>
+        <button type="button" id="syncStatusBadge" class="sync-pill" onclick="onSyncBadgeClick()" title="حالة المزامنة التلقائية">بدون نت 100%</button>
+        <button id="btnLockNow" class="icon-pill-btn" onclick="lockApp()" hidden title="قفل الدفتر">🔒</button>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="kpi-label">إجمالي الديون القائمة</span>
+        <b class="kpi-val" id="kTotal">0 ₪</b>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">إجمالي التحصيلات</span>
+        <b class="kpi-val" id="kPaid">0 ₪</b>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">زبائن متأخرون</span>
+        <b class="kpi-val warn-txt" id="kOver">0</b>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">وصلوا للحد المسموح</span>
+        <b class="kpi-val danger-txt" id="kLim">0</b>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- الصفحة 1: الزبائن -->
+  <section id="page-customers" class="page active">
+    <div id="botCard" class="card bot-box">
+      <div class="card-title">
+        <span>🤖 الإضافة السريعة (دين أو دفعة)</span>
+      </div>
+      <div class="bot-hint">
+        اكتب <b>الاسم + المبلغ + ملاحظة</b> (مثال: <i>أحمد 150 بضاعة</i>)، وللدفعات اكتب <i>دفع أحمد 50</i>. عند تشابه الأسماء سيخيّرك التطبيق.
+      </div>
+      <div class="row">
+        <input id="botInput" type="text" placeholder="أحمد 150   أو   دفع أحمد 50" enterkeyhint="done" />
+        <button class="btn btn-primary" onclick="processBot()">أضف</button>
+      </div>
+      <div id="botFeedback" class="bot-feedback"></div>
+    </div>
+
+    <div class="search-bar">
+      <input id="searchInput" type="search" placeholder="🔍 ابحث باسم الزبون أو رقم جواله..." onfocus="enterSearchMode()" oninput="renderCustomers()" />
+      <button class="btn btn-outline search-cancel" onclick="exitSearchMode()">إلغاء</button>
+    </div>
+
+    <div id="custPillsRow" class="pills-wrap">
+      <div class="pills" id="filterPills"></div>
+      <select id="sortSelect" class="sort-select" onchange="renderCustomers()">
+        <option value="balance">الأعلى رصيداً</option>
+        <option value="recent">الأحدث حركة</option>
+        <option value="name">أبجدياً</option>
+      </select>
+    </div>
+
+    <div id="custToolsRow" class="tools-grid">
+      <button class="btn btn-primary" onclick="openCustomerFormModal(null)">➕ زبون جديد</button>
+      <button class="btn btn-ghost" onclick="openTop5Modal()">📊 نظرة سريعة</button>
+      <button class="btn btn-outline span2" onclick="openBulkReminderModal()">📣 تذكير جماعي للمتأخرين والحد المسموح</button>
+    </div>
+
+    <div id="customerList"></div>
+  </section>
+
+  <!-- الصفحة 2: التقارير والمبيعات (يومي / أسبوعي / شهري) -->
+  <section id="page-daily" class="page">
+    <div class="card">
+      <div class="tabs" style="margin-bottom:12px;">
+        <button class="tab-btn on" id="repTabDaily" onclick="switchReportMode('daily')">📅 يومي</button>
+        <button class="tab-btn" id="repTabWeekly" onclick="switchReportMode('weekly')">📆 أسبوعي</button>
+        <button class="tab-btn" id="repTabMonthly" onclick="switchReportMode('monthly')">🗓️ شهري</button>
+      </div>
+
+      <!-- التبويب اليومي -->
+      <div id="repViewDaily">
+        <div class="card-title">
+          <span>📊 مبيعات وحركات اليوم</span>
+          <div class="row" style="width:auto; flex-wrap:wrap;">
+            <input type="date" id="dailyDate" style="width:auto; padding:6px 9px; font-size:0.84rem;" onchange="renderDailyLog()" />
+            <button class="btn btn-ghost btn-sm" onclick="copyDailySummary()">📋 نسخ ملخص اليوم</button>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div class="stat-tile red">
+            <span>ديون اليوم (+)</span>
+            <b id="dailyDebtSum">0 ₪</b>
+          </div>
+          <div class="stat-tile green">
+            <span>دفعات اليوم (-)</span>
+            <b id="dailyPaySum">0 ₪</b>
+          </div>
+          <div class="stat-tile teal">
+            <span>صافي رصيد اليوم</span>
+            <b id="dailyNetSum">0 ₪</b>
+          </div>
+        </div>
+        <div id="dailyLogList"></div>
+      </div>
+
+      <!-- التبويب الأسبوعي -->
+      <div id="repViewWeekly" hidden>
+        <div class="card-title">
+          <span>📆 التقرير الأسبوعي</span>
+          <div class="row" style="width:auto; flex-wrap:wrap;">
+            <select id="weeklyRangeSelect" style="width:auto; padding:6px 10px; font-size:0.82rem; font-weight:700;" onchange="renderWeeklyReport()">
+              <option value="last7">آخر 7 أيام</option>
+              <option value="thisWeek">هذا الأسبوع (السبت - الجمعة)</option>
+              <option value="prevWeek">الأسبوع الماضي</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('weekly')">📋 نسخ ملخص الأسبوع</button>
+          </div>
+        </div>
+        <div id="weeklyDateRangeLbl" class="mu" style="margin-bottom:10px; font-weight:700;"></div>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="stat-tile red"><span>ديون الأسبوع (+)</span><b id="wkDebtSum">0 ₪</b></div>
+          <div class="stat-tile green"><span>تحصيلات الأسبوع (-)</span><b id="wkPaySum">0 ₪</b></div>
+          <div class="stat-tile teal"><span>صافي الأسبوع</span><b id="wkNetSum">0 ₪</b></div>
+          <div class="stat-tile amber"><span>نسبة التحصيل</span><b id="wkRateSum">0%</b></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-legend">
+            <span>📈 مقارنة الديون والتحصيلات اليومية</span>
+            <div class="legend-items">
+              <span><i class="legend-dot" style="background:#ef4444;"></i>ديون</span>
+              <span><i class="legend-dot" style="background:#16a34a;"></i>تحصيلات</span>
+            </div>
+          </div>
+          <div class="bar-chart" id="weeklyBarChart"></div>
+        </div>
+        <div style="font-weight:800; font-size:0.88rem; color:var(--primary-dark); margin:10px 0 6px;">🏆 أكثر الزبائن حركة خلال الأسبوع</div>
+        <div id="weeklyTopCusts"></div>
+      </div>
+
+      <!-- التبويب الشهري -->
+      <div id="repViewMonthly" hidden>
+        <div class="card-title">
+          <span>🗓️ التقرير الشهري</span>
+          <div class="row" style="width:auto; flex-wrap:wrap;">
+            <input type="month" id="monthlyPicker" style="width:auto; padding:6px 9px; font-size:0.84rem;" onchange="renderMonthlyReport()" />
+            <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('monthly')">📋 نسخ ملخص الشهر</button>
+          </div>
+        </div>
+        <div id="monthlyMetaLbl" class="mu" style="margin-bottom:10px; font-weight:700;"></div>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="stat-tile red"><span>ديون الشهر (+)</span><b id="moDebtSum">0 ₪</b></div>
+          <div class="stat-tile green"><span>تحصيلات الشهر (-)</span><b id="moPaySum">0 ₪</b></div>
+          <div class="stat-tile teal"><span>صافي الشهر</span><b id="moNetSum">0 ₪</b></div>
+          <div class="stat-tile amber"><span>نسبة التحصيل</span><b id="moRateSum">0%</b></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-legend">
+            <span>📊 توزيع أسابيع الشهر</span>
+            <div class="legend-items">
+              <span><i class="legend-dot" style="background:#ef4444;"></i>ديون</span>
+              <span><i class="legend-dot" style="background:#16a34a;"></i>تحصيلات</span>
+            </div>
+          </div>
+          <div class="bar-chart" id="monthlyBarChart"></div>
+        </div>
+        <div style="font-weight:800; font-size:0.88rem; color:var(--primary-dark); margin:10px 0 6px;">🏆 أكثر الزبائن حركة خلال الشهر</div>
+        <div id="monthlyTopCusts"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- الصفحة 3: الأرقام والحدود -->
+  <section id="page-manage" class="page">
+    <div class="card">
+      <div class="card-title">
+        <span>📱 تعديل سريع لأرقام الجوال (1 و 2)، واتساب، والحد المسموح</span>
+      </div>
+      <p class="mu" style="margin-bottom:10px;">
+        أي تعديل هنا يُحفظ تلقائياً في جهازك وداخل ملفات Excel.
+      </p>
+      <input id="bulkManageSearch" type="search" placeholder="🔍 ابحث عن زبون..." oninput="renderBulkManage()" style="margin-bottom:10px;" />
+      <div id="bulkManageList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📥 استيراد قائمة أسماء ومبالغ دفعة واحدة</span></div>
+      <p class="mu" style="margin-bottom:8px;">
+        اكتب كل زبون في سطر بصيغة: <code>الاسم المبلغ</code> أو <code>الاسم | 599123456 | المبلغ | الحد المسموح</code>
+      </p>
+      <textarea id="bulkText" rows="4" placeholder="محمد حسن 1250&#10;أحمد علي | 599123456 | 500 | 3000"></textarea>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="importBulkText()">استيراد القائمة</button>
+    </div>
+  </section>
+
+  <!-- الصفحة 4: الإعدادات والمزامنة -->
+  <section id="page-settings" class="page">
+    <div class="card">
+      <div class="card-title">
+        <span>💾 النسخ الاحتياطي والمزامنة بملفات Excel (.xlsx)</span>
+      </div>
+      <div id="backupStatusBanner" style="padding:9px 11px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-bottom:10px;"></div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button class="btn btn-success" onclick="exportExcelXlsx('backup')">💾 نسخة احتياطية (Excel)</button>
+        <button class="btn btn-primary" onclick="exportExcelXlsx('report')">📄 تصدير Excel مرتب</button>
+      </div>
+      <button class="btn btn-outline" style="width:100%;" onclick="document.getElementById('excelImportInput').click()">⬆️ استعادة من نسخة Excel (.xlsx أو .csv)</button>
+      <input id="excelImportInput" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden onchange="handleExcelImport(event)" />
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🔗 إعدادات الرابط الدائم لصفحة الزبون</span></div>
+      <p class="mu" style="margin-bottom:10px;">
+        لكل زبون رابط دائم للقراءة فقط يعمل مباشرة على جواله ويتحدث تلقائياً عند كل حركة. يتم تضمين عنوان قاعدة Firebase تلقائياً داخل الرابط ليعمل على أي جهاز بدون إعدادات عند الزبون:
+      </p>
+      <div class="form-group">
+        <label>رابط موقع التطبيق المنشور (GitHub Pages / Netlify):</label>
+        <input id="setSiteBaseUrl" type="url" dir="ltr" placeholder="https://username.github.io/debts/" />
+      </div>
+      <div class="form-group">
+        <label>رابط قاعدة Firebase Realtime Database (للتحديث التلقائي للزبون):</label>
+        <input id="setRtdbUrl" type="url" dir="ltr" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+      </div>
+      <details>
+        <summary>📖 دليل تفعيل الرابط الدائم مجاناً في 3 خطوات</summary>
+        <div class="mu" style="margin-top:6px; line-height:1.75;">
+          1. ارفع هذا الملف (باسم <code>index.html</code>) مجاناً على <b>GitHub Pages</b> أو <b>Netlify Drop</b> وانسخ رابط الصفحة في الخانة الأولى.<br/>
+          2. أنشئ مشروعاً مجانياً في <b>Firebase Console</b> ← <b>Realtime Database</b> وانسخ رابط القاعدة (ينتهي بـ <code>firebaseio.com</code> أو <code>firebasedatabase.app</code>) في الخانة الثانية.<br/>
+          3. في قواعد Database Rules اسمح بالقراءة/الكتابة لمسار <code>portals/$token</code>، ثم اضغط <b>«حفظ إعدادات الرابط»</b> ثم <b>«مزامنة جميع الزبائن الآن»</b>.
+        </div>
+      </details>
+      <div id="settingsSyncSummary" style="margin-top:10px; padding:8px 10px; border-radius:10px; font-size:0.8rem; font-weight:700; background:#f8fafc; border:1px solid var(--border); color:var(--muted);"></div>
+      <div class="grid-2" style="margin-top:10px;">
+        <button class="btn btn-primary" onclick="savePortalSettings()">💾 حفظ إعدادات الرابط</button>
+        <button class="btn btn-ghost" onclick="syncAllPortalsNow()">🔄 مزامنة جميع الزبائن الآن</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>⚙️ الإعدادات العامة ونصوص التذكير</span></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>اسم المحل / الدفتر:</label>
+          <input id="setShopName" type="text" placeholder="دفتر الديون الذكي" />
+        </div>
+        <div class="form-group">
+          <label>الحد المسموح الافتراضي (₪):</label>
+          <input id="setDefLimit" type="number" inputmode="decimal" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>نص التذكير الودي <small class="mu">({name}، {amount}، {shop})</small>:</label>
+        <textarea id="setTplFriendly" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>نص تنبيه وصول للحد المسموح <small class="mu">({name}، {amount}، {limit}، {shop})</small>:</label>
+        <textarea id="setTplLimit" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>نص رسالة إرسال رابط الحساب الدائم <small class="mu">({name}، {link}، {amount}، {shop})</small>:</label>
+        <textarea id="setTplLink" rows="3"></textarea>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="saveGeneralSettings()">💾 حفظ الإعدادات والنصوص</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🔒 الأمان وإدارة البيانات</span></div>
+      <div class="grid-2">
+        <button class="btn btn-outline" onclick="configurePin()">🔐 تعيين / إلغاء رمز PIN</button>
+        <button class="btn btn-danger" id="btnResetAll" onclick="resetAllData()">🗑️ مسح جميع البيانات</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- الشريط السفلي الثابت -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-page="customers" onclick="switchPage('customers')">
+    <span class="nav-icon">👥</span>
+    <span>الزبائن</span>
+  </button>
+  <button class="nav-btn" data-page="daily" onclick="switchPage('daily')">
+    <span class="nav-icon">📊</span>
+    <span>التقارير والمبيعات</span>
+  </button>
+  <button class="nav-btn" data-page="manage" onclick="switchPage('manage')">
+    <span class="nav-icon">📱</span>
+    <span>الأرقام والحدود</span>
+  </button>
+  <button class="nav-btn" data-page="settings" onclick="switchPage('settings')">
+    <span class="nav-icon">⚙️</span>
+    <span>الإعدادات والمزامنة</span>
+  </button>
+</nav>
+
+<!-- نافذة إضافة / تعديل زبون -->
+<div class="modal-backdrop" id="custFormModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="custFormTitle">➕ زبون جديد</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('custFormModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>اسم الزبون:</label>
+      <input id="fName" type="text" placeholder="الاسم الكامل" />
+    </div>
+    <div class="form-group">
+      <label>رقم الجوال 1 (9 أرقام فقط بدون صفر البداية، مثال: 590000000):</label>
+      <div class="phone-row">
+        <input id="fPhone1" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="590000000" oninput="onFormPhone1Input()" />
+        <select id="fCc1" onchange="onFormPhone1Input()">
+          <option value="970">فلسطين +970</option>
+          <option value="972">إسرائيل +972</option>
+        </select>
+      </div>
+      <div id="fWaBox1" class="wa-box" hidden></div>
+    </div>
+    <div class="form-group" id="fPhone2Wrap" hidden>
+      <label>رقم الجوال 2 (اختياري) <span id="fAutoDupBadge" class="auto-dup-tag" hidden>تكرر تلقائياً بمفتاح +972</span></label>
+      <div class="phone-row">
+        <input id="fPhone2" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="590000000" oninput="onFormPhone2Input()" />
+        <select id="fCc2" onchange="onFormPhone2Input()">
+          <option value="972">إسرائيل +972</option>
+          <option value="970">فلسطين +970</option>
+        </select>
+      </div>
+      <div id="fWaBox2" class="wa-box" hidden></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>الحد المسموح (0 = بدون حد):</label>
+        <input id="fLimit" type="number" inputmode="decimal" placeholder="2000" />
+      </div>
+      <div class="form-group" id="fInitialWrap">
+        <label>رصيد افتتاحي (اختياري):</label>
+        <input id="fInitial" type="number" inputmode="decimal" value="0" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="saveCustomerForm()">💾 حفظ</button>
+      <button class="btn btn-outline" onclick="closeModal('custFormModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تفاصيل الزبون -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="detName">تفاصيل الزبون</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div id="detBody"></div>
+  </div>
+</div>
+
+<!-- نافذة إضافة / تعديل دين أو دفعة -->
+<div class="modal-backdrop" id="txModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="txModalTitle">إضافة دين</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('txModal')">✕</button>
+    </div>
+    <div class="form-group" id="txTypeWrap" hidden>
+      <label>نوع الحركة:</label>
+      <select id="txTypeSelect" onchange="onTxTypeChange()">
+        <option value="debt">🔴 دين جديد (+)</option>
+        <option value="pay">🟢 دفعة / سداد (-)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>المبلغ (₪):</label>
+      <input id="txAmt" type="number" step="any" inputmode="decimal" placeholder="0" />
+      <div class="chips" id="txQuickChips"></div>
+    </div>
+    <div class="form-group">
+      <label id="txDateLabel">تاريخ الدين:</label>
+      <input id="txDate" type="date" />
+    </div>
+    <div class="form-group" id="txDueWrap">
+      <label>تاريخ الاستحقاق للتذكير بالتأخر (اختياري):</label>
+      <input id="txDue" type="date" />
+    </div>
+    <div class="form-group">
+      <label>ملاحظة / الصنف (اختياري):</label>
+      <input id="txNote" type="text" placeholder="مثال: بضاعة / دفعة نقدية" />
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" style="flex:1;" id="txSaveBtn" onclick="saveTxModal()">حفظ</button>
+      <button class="btn btn-outline" onclick="closeModal('txModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة اختيار زبون عند تشابه الأسماء -->
+<div class="modal-backdrop" id="pickCustModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>👥 اختر الزبون المقصود</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('pickCustModal')">✕</button>
+    </div>
+    <p id="pickCustHint" class="mu" style="margin-bottom:10px;"></p>
+    <div id="pickCustList"></div>
+  </div>
+</div>
+
+<!-- نافذة التذكير الفردي أو إرسال الرابط الدائم -->
+<div class="modal-backdrop" id="sendMsgModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="sendMsgTitle">💬 إرسال تذكير</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('sendMsgModal')">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn on" id="chanWa" onclick="setMsgChan('wa')">🟢 واتساب</button>
+      <button class="tab-btn" id="chanSms" onclick="setMsgChan('sms')">💬 رسالة SMS</button>
+    </div>
+    <div class="form-group" id="msgPhonePickWrap">
+      <label>اختر رقم الجوال:</label>
+      <select id="msgPhoneSelect"></select>
+    </div>
+    <div class="form-group" id="msgToneWrap">
+      <label>نبرة التذكير:</label>
+      <select id="msgToneSelect" onchange="refreshMsgBody()">
+        <option value="friendly">ودية</option>
+        <option value="limit">وصل للحد المسموح</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>نص الرسالة (يمكنك تعديله):</label>
+      <textarea id="msgBodyTxt" rows="5"></textarea>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" style="flex:1;" onclick="dispatchSingleMessage()">📤 إرسال الآن</button>
+      <button class="btn btn-outline" onclick="closeModal('sendMsgModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة التذكير الجماعي للمتأخرين والحد المسموح -->
+<div class="modal-backdrop" id="bulkRemModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📣 تذكير جماعي</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('bulkRemModal')">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn on" id="bulkTabOverdue" onclick="switchBulkTab('overdue')">⏰ المتأخرون (<span id="bulkCntOverdue">0</span>)</button>
+      <button class="tab-btn" id="bulkTabLimit" onclick="switchBulkTab('limit')">🚨 الحد المسموح (<span id="bulkCntLimit">0</span>)</button>
+    </div>
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <button class="btn btn-outline btn-xs" onclick="toggleSelectAllBulk()">☑️ تحديد الكل / إلغاء الكل</button>
+      <span class="mu" id="bulkSelectedCount">المحدد: 0</span>
+    </div>
+    <div id="bulkCheckList" style="max-height:210px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px 8px; margin-bottom:10px;"></div>
+    <div class="form-group">
+      <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+        <label style="margin:0;">الرسالة الجماعية (تُرسل لكل المحددين):</label>
+        <button type="button" class="btn btn-outline btn-xs" onclick="resetBulkDefaultMessage()">↺ النص الافتراضي</button>
+      </div>
+      <textarea id="bulkMsgTxt" rows="3"></textarea>
+    </div>
+    <div id="bulkWaBar" style="background:var(--success-bg); border:1px solid var(--success-border); border-radius:10px; padding:9px; margin-bottom:10px;" hidden>
+      <div style="font-size:0.82rem; font-weight:800; color:#15803d; margin-bottom:6px;" id="bulkWaStatus"></div>
+      <div class="row">
+        <button class="btn btn-success btn-sm" style="flex:1;" onclick="sendNextBulkWa()">🟢 إرسال التالي عبر واتساب</button>
+        <button class="btn btn-outline btn-sm" onclick="stopBulkWa()">إنهاء</button>
+      </div>
+    </div>
+    <div class="grid-2">
+      <button class="btn btn-primary" onclick="sendBulkSmsNow()">💬 إرسال SMS جماعي بضغطة زر</button>
+      <button class="btn btn-success" onclick="startBulkWaQueue()">🟢 إرسال متتابع بواتساب</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة معاينة كشف الحساب -->
+<div class="modal-backdrop" id="stmtModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📄 معاينة كشف الحساب</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('stmtModal')">✕</button>
+    </div>
+    <div id="stmtPreviewBody"></div>
+    <div class="grid-2" style="margin-top:12px;">
+      <button class="btn btn-primary" onclick="printCurrentStatement()">🖨️ طباعة / حفظ PDF</button>
+      <button class="btn btn-success" onclick="downloadStatementPng()">🖼️ حفظ كصورة PNG</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة رمز QR لرابط الزبون -->
+<div class="modal-backdrop" id="qrModal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h3 id="qrModalTitle">📱 رمز QR لرابط الزبون</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('qrModal')">✕</button>
+    </div>
+    <div class="qr-stage">
+      <canvas id="qrCanvas" width="240" height="240"></canvas>
+      <div id="qrCustNameLbl" style="font-weight:900; font-size:1rem; color:var(--primary-dark); margin-top:10px;"></div>
+      <div class="mu" style="font-size:0.78rem; margin-top:2px;">امسح الرمز بكاميرا الجوال لمتابعة الحساب والمشتريات</div>
+    </div>
+    <div id="qrWarnBox" style="background:var(--warning-bg); border:1px solid var(--warning-border); color:#92400e; border-radius:10px; padding:8px 10px; font-size:0.78rem; font-weight:700; margin-bottom:10px;" hidden>
+      ⚠️ لم تضف رابط موقعك (GitHub Pages) في الإعدادات بعد؛ أضفه حتى يفتح الرمز مباشرة على جوال الزبون.
+    </div>
+    <div class="link-url-box" id="qrUrlText" style="margin-top:0;"></div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <button class="btn btn-success" onclick="downloadQrCardPng()">🖼️ حفظ بطاقة QR</button>
+      <button class="btn btn-primary" onclick="printQrCard()">🖨️ طباعة QR</button>
+    </div>
+    <button class="btn btn-outline" style="width:100%;" onclick="copyQrLink()">📋 نسخ الرابط</button>
+  </div>
+</div>
+
+<!-- نافذة أعلى 5 مديونية -->
+<div class="modal-backdrop" id="top5Modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📊 نظرة سريعة — أعلى 5 مديونية</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('top5Modal')">✕</button>
+    </div>
+    <div id="top5Body"></div>
+  </div>
+</div>
+
+<!-- نافذة تأكيد / تنبيه مخصصة -->
+<div class="modal-backdrop" id="uiModal">
+  <div class="modal" style="max-width:390px;">
+    <div class="modal-header">
+      <h3 id="uiModalTitle">تنبيه</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('uiModal')">✕</button>
+    </div>
+    <p id="uiModalMsg" style="font-size:0.9rem; margin-bottom:12px; white-space:pre-line;"></p>
+    <input id="uiModalInput" type="text" style="margin-bottom:12px;" hidden />
+    <div class="row" id="uiModalBtns"></div>
+  </div>
+</div>
+
+<!-- منطقة الطباعة المخفية -->
+<div id="printArea"></div>
+
+<script>
+const STORAGE_KEY = "smart_debt_unified_v4";
+// اختياري: يمكنك لصق رابط Firebase Realtime Database هنا لتثبيته داخل الملف بشكل دائم
+const DEFAULT_RTDB_URL = "";
+
+const DEFAULT_TPL = {
+  friendly: "مرحباً {name}، نذكّرك بلطف بأن عليك مبلغ {amount} مستحق السداد لصالح {shop}. نشكرك على تعاونك 🙏",
+  limit: "عزيزي {name}، وصل حسابك إلى الحد المسموح ({limit}). الرصيد الحالي {amount}. نرجو تسديد جزء من المبلغ للمتابعة — {shop}.",
+  link: "مرحباً {name}، يمكنك متابعة حسابك ومشترياتك وتواريخها في أي وقت عبر رابطك الشخصي الدائم:\n{link}\nالرصيد الحالي: {amount} — {shop}"
+};
+
+const WA_NOTE_TEXT = "ملاحظة: يفتح واتساب مباشرة للتحقق من الرقم لأن المتصفح لا يفحص خوادم واتساب تلقائياً بالخلفية، ثم احفظ النتيجة بضغطة زر.";
+
+let state = {
+  settings: {
+    cur: "₪",
+    shopName: "دفتر الديون الذكي",
+    defLimit: 2000,
+    pin: null,
+    lastBackupAt: null,
+    siteBaseUrl: "",
+    rtdbUrl: DEFAULT_RTDB_URL,
+    tpl: { ...DEFAULT_TPL }
+  },
+  syncQueue: { upserts: {}, deletes: {} },
+  customers: []
+};
+
+let currentPage = "customers";
+let currentFilter = "all";
+let activeCustomerId = null;
+let editingCustomerId = null;
+let lastBotUndo = null;
+let txCtx = { custId: null, type: "debt", editTxId: null };
+let qrCustomerId = null;
+let reportMode = "daily";
+let msgCtx = { custId: null, mode: "reminder", chan: "wa", tone: "friendly" };
+let bulkCtx = { tab: "overdue", selectedIds: new Set(), waQueue: [], waIdx: 0 };
+let formWaState = { wa1: "", wa2: "", p2Manual: false };
+let stmtCustomerId = null;
+let pendingPickBot = null;
+let portalMode = null; // null | 'public' | 'preview'
+let portalFilter = "all";
+let portalPayload = null;
+let portalToken = null;
+let portalDbUrl = "";
+
+function $(id) { return document.getElementById(id); }
+
+function todayStr() {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+}
+
+function uid(prefix = "id") {
+  return prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+}
+
+function generateShareToken() {
+  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  if (window.crypto && crypto.getRandomValues) {
+    const arr = new Uint8Array(18);
+    crypto.getRandomValues(arr);
+    for (let i = 0; i < 18; i++) out += chars[arr[i] % chars.length];
+  } else {
+    for (let i = 0; i < 18; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[m]));
+}
+
+function normAr(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function fmt(n, curOverride) {
+  const num = Number(n) || 0;
+  const cur = curOverride || state.settings.cur || "₪";
+  return (Math.round(num * 100) / 100).toLocaleString("en-US") + " " + cur;
+}
+
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => { t.style.display = "none"; }, 2600);
+}
+
+function openModal(id) { $(id).classList.add("open"); }
+function closeModal(id) { $(id).classList.remove("open"); }
+
+function uiDialog({ title = "تنبيه", msg = "", input = false, placeholder = "", okText = "موافق", cancelText = null, onOk = null, onCancel = null }) {
+  $("uiModalTitle").textContent = title;
+  $("uiModalMsg").textContent = msg;
+  const inp = $("uiModalInput");
+  inp.hidden = !input;
+  inp.value = "";
+  inp.placeholder = placeholder;
+  const btns = $("uiModalBtns");
+  btns.innerHTML = "";
+  const okBtn = document.createElement("button");
+  okBtn.className = "btn btn-primary";
+  okBtn.style.flex = "1";
+  okBtn.textContent = okText;
+  okBtn.onclick = () => {
+    const val = inp.value;
+    closeModal("uiModal");
+    if (onOk) onOk(val);
+  };
+  btns.appendChild(okBtn);
+  if (cancelText) {
+    const cBtn = document.createElement("button");
+    cBtn.className = "btn btn-outline";
+    cBtn.style.flex = onCancel ? "1" : "";
+    cBtn.textContent = cancelText;
+    cBtn.onclick = () => {
+      closeModal("uiModal");
+      if (onCancel) onCancel();
+    };
+    btns.appendChild(cBtn);
+  }
+  openModal("uiModal");
+  if (input) setTimeout(() => inp.focus(), 60);
+}
+
+/* Close modal on backdrop click or Escape */
+document.querySelectorAll(".modal-backdrop").forEach(bd => {
+  bd.addEventListener("click", e => {
+    if (e.target === bd) bd.classList.remove("open");
+  });
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    const open = Array.from(document.querySelectorAll(".modal-backdrop.open"));
+    if (open.length) open[open.length - 1].classList.remove("open");
+  }
+});
+
+/* Privacy blur when PIN is active + auto retry pending sync when returning to app */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !portalMode && navigator.onLine && getPendingSyncCount() > 0) {
+    flushSyncQueue({ silentIfNoDb: true });
+  }
+  if (!state.settings.pin || !$("lockScreen").hidden || portalMode) {
+    document.body.classList.remove("privacy-blur");
+    return;
+  }
+  document.body.classList.toggle("privacy-blur", document.hidden);
+});
+
+/* ==================== Phone Normalization & WhatsApp Helpers ==================== */
+function normalizeDigits(v) {
+  return String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+}
+
+function splitPhone(full) {
+  let d = normalizeDigits(full);
+  if (!d) return { cc: "970", num: "" };
+  if (d.startsWith("00972")) d = d.slice(2);
+  if (d.startsWith("00970")) d = d.slice(2);
+  if (d.startsWith("972")) return { cc: "972", num: d.slice(3).replace(/^0+/, "").slice(0, 9) };
+  if (d.startsWith("970")) return { cc: "970", num: d.slice(3).replace(/^0+/, "").slice(0, 9) };
+  return { cc: "970", num: d.replace(/^0+/, "").slice(0, 9) };
+}
+
+function cleanLocal9(v) {
+  return normalizeDigits(v).replace(/^0+/, "").slice(0, 9);
+}
+
+function buildFullPhone(cc, local9) {
+  const n = cleanLocal9(local9);
+  return n ? (cc + n) : "";
+}
+
+function formatPhonePretty(full) {
+  if (!full) return "";
+  const sp = splitPhone(full);
+  return sp.num ? ("+" + sp.cc + " " + sp.num) : "";
+}
+
+function waStatusLabel(st) {
+  if (st === "yes") return { txt: "لديه واتساب", cls: "b-pos", icon: "✅" };
+  if (st === "no") return { txt: "بدون واتساب", cls: "b-neg", icon: "❌" };
+  return { txt: "لم يُفحص", cls: "b-mu", icon: "⚪" };
+}
+
+function ensureCustomerSchema(c) {
+  return {
+    id: c.id || uid("c"),
+    name: String(c.name || "").trim(),
+    phone: c.phone ? buildFullPhone(splitPhone(c.phone).cc, splitPhone(c.phone).num) : "",
+    phone2: c.phone2 ? buildFullPhone(splitPhone(c.phone2).cc, splitPhone(c.phone2).num) : "",
+    wa1: c.wa1 === "yes" || c.wa1 === "no" ? c.wa1 : "",
+    wa2: c.wa2 === "yes" || c.wa2 === "no" ? c.wa2 : "",
+    limit: Number(c.limit) > 0 ? Number(c.limit) : 0,
+    shareToken: c.shareToken || generateShareToken(),
+    shareEnabled: c.shareEnabled !== false,
+    lastSyncedAt: c.lastSyncedAt || null,
+    tx: Array.isArray(c.tx) ? c.tx.map(t => ({
+      id: t.id || uid("t"),
+      type: (t.type === "pay" || t.type === "payment") ? "pay" : "debt",
+      amount: Math.abs(Number(t.amount) || 0),
+      note: String(t.note || t.item || "").trim(),
+      date: t.date ? (typeof t.date === "number" ? new Date(t.date).toISOString().slice(0, 10) : String(t.date).slice(0, 10)) : todayStr(),
+      time: t.time || "",
+      due: t.due ? String(t.due).slice(0, 10) : "",
+      ts: Number(t.ts) || (typeof t.date === "number" ? t.date : (Date.parse(t.date) || Date.now()))
+    })) : []
+  };
+}
+
+function calcBalance(c) {
+  return Math.round(c.tx.reduce((acc, t) => acc + (t.type === "debt" ? t.amount : -t.amount), 0) * 100) / 100;
+}
+
+function customerStats(c) {
+  const balance = calcBalance(c);
+  const today = todayStr();
+  const overdue = balance > 0 && c.tx.some(t => t.type === "debt" && t.due && t.due < today);
+  const limit = c.limit > 0 ? c.limit : 0;
+  const ratio = limit > 0 ? Math.max(0, (balance / limit) * 100) : 0;
+  const limitReached = limit > 0 && balance >= limit;
+  const nearLimit = limit > 0 && ratio >= 80 && balance < limit;
+  const lastTs = c.tx.length ? Math.max(...c.tx.map(t => t.ts || 0)) : 0;
+  return { balance, limit, ratio, limitReached, nearLimit, overdue, lastTs };
+}
+
+function getPreferredPhoneForWa(c) {
+  if (c.phone && c.wa1 === "yes") return c.phone;
+  if (c.phone2 && c.wa2 === "yes") return c.phone2;
+  if (c.phone && c.wa1 !== "no") return c.phone;
+  if (c.phone2 && c.wa2 !== "no") return c.phone2;
+  return c.phone || c.phone2 || "";
+}
+
+function getPreferredPhoneForSms(c) {
+  return c.phone || c.phone2 || "";
+}
+
+/* ==================== Storage & Migration ==================== */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state.settings = Object.assign({}, state.settings, parsed.settings || {});
+      if (!state.settings.rtdbUrl && DEFAULT_RTDB_URL) state.settings.rtdbUrl = DEFAULT_RTDB_URL;
+      state.settings.tpl = Object.assign({}, DEFAULT_TPL, (parsed.settings && parsed.settings.tpl) || {});
+      state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
+      state.customers = (parsed.customers || []).map(ensureCustomerSchema);
+    } else {
+      const legacyKeys = ["debt_v2", "debt_v1", "offline_debt_manager_clean_v1"];
+      for (const k of legacyKeys) {
+        const oldRaw = localStorage.getItem(k);
+        if (!oldRaw) continue;
+        const old = JSON.parse(oldRaw);
+        if (k === "offline_debt_manager_clean_v1" && Array.isArray(old.customers)) {
+          if (old.settings) {
+            state.settings.shopName = old.settings.shopName || state.settings.shopName;
+            state.settings.defLimit = Number(old.settings.defaultLimit) || 2000;
+          }
+          const txByCust = {};
+          (old.transactions || []).forEach(t => {
+            (txByCust[t.customerId] = txByCust[t.customerId] || []).push(t);
+          });
+          state.customers = old.customers.map(c => ensureCustomerSchema({
+            ...c,
+            tx: (txByCust[c.id] || []).slice().reverse()
+          }));
+          saveState(null);
+          break;
+        } else if (Array.isArray(old.customers)) {
+          if (old.tpl) {
+            state.settings.tpl.friendly = old.tpl.friendly || DEFAULT_TPL.friendly;
+            state.settings.tpl.limit = old.tpl.limit || DEFAULT_TPL.limit;
+          }
+          if (old.pin) state.settings.pin = old.pin;
+          state.customers = old.customers.map(ensureCustomerSchema);
+          saveState(null);
+          break;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("Load error:", e);
+  }
+}
+
+function saveState(queueSyncCustId = null) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast("⚠️ تعذر حفظ البيانات في الذاكرة المحلية");
+  }
+  if (queueSyncCustId) {
+    const c = state.customers.find(x => x.id === queueSyncCustId);
+    if (c && c.shareEnabled) {
+      state.syncQueue.upserts[c.id] = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      updateSyncBadge();
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
+    }
+  } else {
+    updateSyncBadge();
+  }
+}
+
+/* ==================== Cloud Sync & Self-Contained Permanent Links ==================== */
+function sanitizeRtdbUrl(raw) {
+  const s = String(raw || "").trim().replace(/\/+$/, "");
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:") return "";
+    const host = u.hostname.toLowerCase();
+    if (!host.endsWith(".firebaseio.com") && !host.endsWith(".firebasedatabase.app")) return "";
+    return u.origin;
+  } catch (_) {
+    return "";
+  }
+}
+
+function getCleanRtdbUrl() {
+  return sanitizeRtdbUrl(state.settings.rtdbUrl || DEFAULT_RTDB_URL);
+}
+
+function encodeBase64Url(str) {
+  try {
+    return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  } catch (_) { return ""; }
+}
+
+function decodeBase64Url(b64) {
+  try {
+    const pad = b64.replace(/-/g, "+").replace(/_/g, "/");
+    return decodeURIComponent(escape(atob(pad)));
+  } catch (_) { return ""; }
+}
+
+function getEffectiveBaseUrl() {
+  const custom = (state.settings.siteBaseUrl || "").trim();
+  if (custom) return custom.split("?")[0].split("#")[0];
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    return location.origin + location.pathname;
+  }
+  return "";
+}
+
+function buildCustomerLink(c) {
+  const base = getEffectiveBaseUrl();
+  const db = getCleanRtdbUrl();
+  const params = new URLSearchParams();
+  params.set("c", c.shareToken);
+  if (db) params.set("db", encodeBase64Url(db));
+  const query = "?" + params.toString();
+  if (!base) return query;
+  return base + query;
+}
+
+function buildPortalPayload(c) {
+  const s = customerStats(c);
+  const totalDebt = c.tx.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
+  const totalPaid = c.tx.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+  return {
+    v: 2,
+    shopName: state.settings.shopName || "دفتر الديون الذكي",
+    cur: state.settings.cur || "₪",
+    customerName: c.name,
+    balance: s.balance,
+    limit: s.limit,
+    totalDebt: Math.round(totalDebt * 100) / 100,
+    totalPaid: Math.round(totalPaid * 100) / 100,
+    updatedAt: Date.now(),
+    tx: c.tx.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(t => ({
+      type: t.type,
+      amount: t.amount,
+      date: t.date,
+      time: t.time || "",
+      note: t.note || ""
+    }))
+  };
+}
+
+function getPendingUpsertCustomers() {
+  const ups = state.syncQueue.upserts || {};
+  return Object.keys(ups)
+    .map(cid => state.customers.find(x => x.id === cid && x.shareEnabled))
+    .filter(Boolean);
+}
+
+function getPendingSyncCount() {
+  const validUpserts = getPendingUpsertCustomers().length;
+  const deletes = Object.keys(state.syncQueue.deletes || {}).length;
+  return validUpserts + deletes;
+}
+
+function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  if (typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
+async function syncCustomerPortal(c) {
+  const db = getCleanRtdbUrl();
+  if (!db || !navigator.onLine) return false;
+  try {
+    if (!c.shareEnabled) {
+      const delRes = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(c.shareToken)}.json`, { method: "DELETE" });
+      if (delRes.ok) {
+        delete state.syncQueue.upserts[c.id];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
+      }
+      return false;
+    }
+    const payload = buildPortalPayload(c);
+    const res = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(c.shareToken)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      c.lastSyncedAt = Date.now();
+      delete state.syncQueue.upserts[c.id];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+async function deletePortalTokenCloud(token, fromQueue = false) {
+  const db = getCleanRtdbUrl();
+  if (!token) return true;
+  if (!fromQueue) {
+    state.syncQueue.deletes[token] = Date.now();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    updateSyncBadge();
+  }
+  if (!db || !navigator.onLine) return false;
+  try {
+    const res = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(token)}.json`, { method: "DELETE" });
+    if (res.ok) {
+      delete state.syncQueue.deletes[token];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updateSyncBadge();
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+const SYNC_RETRY_DELAYS = [4000, 8000, 15000, 30000, 60000];
+let syncRunning = false;
+let syncRetryAttempt = 0;
+let syncRetryTimer = null;
+let syncOnlineDelayTimer = null;
+let syncNextRetryAt = 0;
+
+function clearSyncRetry() {
+  if (syncRetryTimer) {
+    clearTimeout(syncRetryTimer);
+    syncRetryTimer = null;
+  }
+  syncNextRetryAt = 0;
+}
+
+function scheduleSyncRetry(showHint = false) {
+  clearSyncRetry();
+  if (!navigator.onLine || !getCleanRtdbUrl() || getPendingSyncCount() === 0) {
+    syncRetryAttempt = 0;
+    updateSyncBadge();
+    return;
+  }
+  const delay = SYNC_RETRY_DELAYS[Math.min(syncRetryAttempt, SYNC_RETRY_DELAYS.length - 1)];
+  syncRetryAttempt++;
+  syncNextRetryAt = Date.now() + delay;
+  const secs = Math.round(delay / 1000);
+  if (showHint) {
+    showToast(`⏳ الاتصال غير مستقر — ستُعاد المزامنة تلقائياً خلال ${secs} ثوانٍ`);
+  }
+  updateSyncBadge();
+  syncRetryTimer = setTimeout(() => {
+    syncRetryTimer = null;
+    syncNextRetryAt = 0;
+    flushSyncQueue({ notifyOnSuccess: true, isRetry: true });
+  }, delay);
+}
+
+function updateSyncBadge() {
+  const badge = $("syncStatusBadge");
+  if (!badge) return;
+  const custPending = getPendingUpsertCustomers().length;
+  const totalPending = getPendingSyncCount();
+  const online = navigator.onLine;
+  const hasDb = !!getCleanRtdbUrl();
+
+  badge.classList.remove("pending", "syncing", "synced");
+
+  if (syncRunning) {
+    badge.classList.add("syncing");
+    badge.textContent = totalPending > 0 ? `🔄 جاري رفع (${totalPending})...` : "🔄 جاري المزامنة...";
+  } else if (totalPending > 0) {
+    badge.classList.add("pending");
+    const countShown = custPending > 0 ? custPending : totalPending;
+    if (!online) {
+      badge.textContent = `⏳ ${countShown} بانتظار النت`;
+    } else if (!hasDb) {
+      badge.textContent = `⏳ ${countShown} بانتظار الربط`;
+    } else {
+      badge.textContent = `🔄 ${countShown} بانتظار الرفع`;
+    }
+  } else if (!online) {
+    badge.textContent = "📴 بدون نت";
+  } else if (hasDb) {
+    badge.classList.add("synced");
+    badge.textContent = "🟢 متزامن";
+  } else {
+    badge.textContent = "بدون نت 100%";
+  }
+
+  const setSum = $("settingsSyncSummary");
+  if (setSum) {
+    if (!hasDb) {
+      setSum.style.background = "var(--warning-bg)";
+      setSum.style.color = "#92400e";
+      setSum.style.borderColor = "var(--warning-border)";
+      setSum.textContent = totalPending > 0
+        ? `⏳ يوجد ${custPending || totalPending} زبون بانتظار الرفع — أضف رابط Firebase بالأعلى لتفعيل المزامنة التلقائية.`
+        : "ℹ️ يعمل التطبيق بدون نت 100%. أضف رابط موقعك ورابط Firebase لتفعيل المزامنة التلقائية مع صفحات الزبائن.";
+    } else if (syncRunning) {
+      setSum.style.background = "#e0f2fe";
+      setSum.style.color = "#0369a1";
+      setSum.style.borderColor = "#bae6fd";
+      setSum.textContent = `🔄 جاري مزامنة التحديثات المعلّقة الآن (${totalPending})...`;
+    } else if (totalPending > 0) {
+      setSum.style.background = "var(--warning-bg)";
+      setSum.style.color = "#92400e";
+      setSum.style.borderColor = "var(--warning-border)";
+      const retrySec = syncNextRetryAt > Date.now() ? Math.ceil((syncNextRetryAt - Date.now()) / 1000) : 0;
+      setSum.textContent = !online
+        ? `📴 يوجد ${custPending || totalPending} زبون بانتظار عودة الإنترنت — سيتم رفعهم تلقائياً فور الاتصال.`
+        : `⏳ يوجد ${custPending || totalPending} زبون بانتظار الرفع${retrySec ? ` (إعادة المحاولة تلقائياً خلال ~${retrySec}ث)` : ""}.`;
+    } else {
+      setSum.style.background = "var(--success-bg)";
+      setSum.style.color = "#166534";
+      setSum.style.borderColor = "var(--success-border)";
+      setSum.textContent = online
+        ? "✅ جميع التحديثات متزامنة مع صفحات الزبائن عبر الإنترنت."
+        : "📴 وضع بدون نت — جميع التحديثات السابقة متزامنة، وأي عملية جديدة ستُرفع تلقائياً عند تشغيل النت.";
+    }
+  }
+}
+
+function onSyncBadgeClick() {
+  const pendingCusts = getPendingUpsertCustomers();
+  const totalPending = getPendingSyncCount();
+  const hasDb = !!getCleanRtdbUrl();
+  const online = navigator.onLine;
+
+  if (!hasDb) {
+    uiDialog({
+      title: "☁️ المزامنة التلقائية مع الزبائن",
+      msg: (totalPending > 0 ? `يوجد حالياً ${pendingCusts.length || totalPending} زبون تم تعديل حسابهم.\n` : "") +
+        "البرنامج يعمل بدون نت 100%. لتفعيل المزامنة التلقائية مع صفحات الزبائن عند تشغيل النت، أضف رابط قاعدة Firebase في «الإعدادات والمزامنة».",
+      okText: "⚙️ فتح الإعدادات",
+      cancelText: "إغلاق",
+      onOk: () => switchPage("settings")
+    });
+    return;
+  }
+
+  if (totalPending === 0) {
+    uiDialog({
+      title: "☁️ حالة المزامنة",
+      msg: online
+        ? "✅ كل حسابات الزبائن المعدَّلة مرفوعة ومتزامنة حالياً.\nحالة الاتصال: متصل بالإنترنت."
+        : "📴 غير متصل بالإنترنت حالياً.\nلا توجد تحديثات معلّقة، وأي عملية شراء أو دفعة تسجلها الآن ستُحفظ محلياً وتُرفع تلقائياً فور تشغيل النت.",
+      okText: "حسناً"
+    });
+    return;
+  }
+
+  const namesPreview = pendingCusts.slice(0, 8).map(c => "• " + c.name).join("\n") +
+    (pendingCusts.length > 8 ? `\n... و ${pendingCusts.length - 8} آخرين` : "");
+
+  if (!online) {
+    uiDialog({
+      title: `⏳ ${pendingCusts.length || totalPending} زبون بانتظار الإنترنت`,
+      msg: `الزبائن الذين ينتظرون الرفع فور تشغيل النت:\n${namesPreview || "• عمليات حذف روابط قديمة"}\n\nسيتم الرفع تلقائياً بمجرد عودة الاتصال.`,
+      okText: "حسناً"
+    });
+    return;
+  }
+
+  uiDialog({
+    title: `🔄 ${pendingCusts.length || totalPending} زبون بانتظار المزامنة`,
+    msg: `الزبائن الذين ينتظرون الرفع:\n${namesPreview || "• عمليات حذف روابط قديمة"}\n\nهل تريد محاولة الرفع الآن؟`,
+    okText: "🔄 مزامنة الآن",
+    cancelText: "إغلاق",
+    onOk: () => {
+      clearSyncRetry();
+      syncRetryAttempt = 0;
+      flushSyncQueue({ notifyOnSuccess: true, manual: true });
+    }
+  });
+}
+
+async function flushSyncQueue(opts = {}) {
+  const { notifyOnSuccess = false, manual = false, fromOnline = false, isRetry = false, silentIfNoDb = false } = opts;
+  const db = getCleanRtdbUrl();
+  if (!db) {
+    if (manual && !silentIfNoDb) showToast("⚠️ أضف رابط Firebase في الإعدادات أولاً");
+    updateSyncBadge();
+    return;
+  }
+  if (!navigator.onLine) {
+    if (manual) showToast("📴 لا يوجد إنترنت — سيتم الرفع تلقائياً فور الاتصال");
+    updateSyncBadge();
+    return;
+  }
+  if (syncRunning) return;
+
+  // Clean up orphan IDs before counting
+  for (const cid of Object.keys(state.syncQueue.upserts || {})) {
+    const exists = state.customers.find(x => x.id === cid && x.shareEnabled);
+    if (!exists) delete state.syncQueue.upserts[cid];
+  }
+
+  const deleteTokens = Object.keys(state.syncQueue.deletes || {});
+  const upsertIds = Object.keys(state.syncQueue.upserts || {});
+  if (deleteTokens.length === 0 && upsertIds.length === 0) {
+    clearSyncRetry();
+    syncRetryAttempt = 0;
+    updateSyncBadge();
+    if (manual) showToast("✅ جميع التحديثات متزامنة بالفعل");
+    return;
+  }
+
+  syncRunning = true;
+  clearSyncRetry();
+  updateSyncBadge();
+
+  let syncedCustCount = 0;
+  let lastSyncedName = "";
+  let deletedCount = 0;
+  let failedCount = 0;
+
+  try {
+    for (const token of deleteTokens) {
+      const ok = await deletePortalTokenCloud(token, true);
+      if (ok) deletedCount++;
+      else failedCount++;
+    }
+    for (const cid of upsertIds) {
+      const c = state.customers.find(x => x.id === cid);
+      if (!c) {
+        delete state.syncQueue.upserts[cid];
+        continue;
+      }
+      const ok = await syncCustomerPortal(c);
+      if (ok) {
+        syncedCustCount++;
+        lastSyncedName = c.name;
+      } else {
+        failedCount++;
+      }
+      updateSyncBadge();
+    }
+    if (activeCustomerId && $("detailModal").classList.contains("open")) {
+      renderDetailModal(activeCustomerId);
+    }
+  } finally {
+    syncRunning = false;
+  }
+
+  const remaining = getPendingSyncCount();
+  if (remaining === 0) {
+    syncRetryAttempt = 0;
+    clearSyncRetry();
+    updateSyncBadge();
+    if (syncedCustCount > 0 && (notifyOnSuccess || fromOnline || manual || isRetry)) {
+      const msg = syncedCustCount === 1
+        ? `✅ تمت مزامنة حساب (${lastSyncedName}) بنجاح عبر الإنترنت`
+        : `✅ تمت مزامنة ${syncedCustCount} زبائن بنجاح عبر الإنترنت`;
+      showToast(msg);
+    } else if (deletedCount > 0 && (manual || fromOnline || isRetry)) {
+      showToast("✅ تمت مزامنة التغييرات بنجاح");
+    }
+  } else {
+    // Some or all failed — schedule automatic exponential backoff retry
+    if (syncedCustCount > 0 && (notifyOnSuccess || fromOnline || manual)) {
+      showToast(`✅ تم رفع ${syncedCustCount} وبقي ${remaining} — ستُعاد المحاولة تلقائياً`);
+      scheduleSyncRetry(false);
+    } else {
+      scheduleSyncRetry(manual || fromOnline);
+    }
+  }
+}
+
+async function syncAllPortalsNow() {
+  const db = getCleanRtdbUrl();
+  if (!db) {
+    showToast("⚠️ أدخل رابط Firebase صحيحاً (ينتهي بـ firebaseio.com أو firebasedatabase.app) ثم احفظ");
+    return;
+  }
+  if (!navigator.onLine) {
+    showToast("⚠️ لا يوجد اتصال بالإنترنت حالياً");
+    return;
+  }
+  // Queue all share-enabled customers so progress & retry logic apply uniformly
+  state.customers.forEach(c => {
+    if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
+  });
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  clearSyncRetry();
+  syncRetryAttempt = 0;
+  await flushSyncQueue({ notifyOnSuccess: true, manual: true });
+}
+
+window.addEventListener("online", () => {
+  updateSyncBadge();
+  const pending = getPendingSyncCount();
+  const hasDb = !!getCleanRtdbUrl();
+  if (syncOnlineDelayTimer) clearTimeout(syncOnlineDelayTimer);
+
+  if (pending > 0 && hasDb) {
+    const custCnt = getPendingUpsertCustomers().length || pending;
+    showToast(`🌐 عاد الإنترنت! جاري مزامنة ${custCnt} زبون...`);
+    syncRetryAttempt = 0;
+    // Brief stabilization delay (1s) so mobile Wi-Fi/4G DNS is ready before first PUT
+    syncOnlineDelayTimer = setTimeout(() => {
+      syncOnlineDelayTimer = null;
+      flushSyncQueue({ notifyOnSuccess: true, fromOnline: true });
+    }, 1000);
+  } else if (pending > 0 && !hasDb) {
+    showToast(`🌐 عاد الإنترنت — لديك ${pending} تحديث بانتظار ضبط رابط Firebase في الإعدادات`);
+  } else {
+    showToast("🌐 تم الاتصال بالإنترنت");
+  }
+});
+
+window.addEventListener("offline", () => {
+  clearSyncRetry();
+  if (syncOnlineDelayTimer) {
+    clearTimeout(syncOnlineDelayTimer);
+    syncOnlineDelayTimer = null;
+  }
+  updateSyncBadge();
+  showToast("📴 أنت الآن بدون نت — تُحفظ العمليات محلياً وتُرفع تلقائياً عند العودة");
+});
+
+/* ==================== Header Smooth Fade on Scroll ==================== */
+(function initHeaderScroll() {
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking || document.body.classList.contains("search-focus") || document.body.classList.contains("portal-active")) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const hdr = $("mainHeader");
+      const y = window.scrollY || 0;
+      const maxFade = 135;
+      const ratio = Math.min(1, Math.max(0, y / maxFade));
+      hdr.style.opacity = String(1 - ratio * 0.96);
+      hdr.style.transform = `translateY(${-ratio * 100}%)`;
+      hdr.style.pointerEvents = ratio > 0.85 ? "none" : "auto";
+      ticking = false;
+    });
+  }, { passive: true });
+})();
+
+/* ==================== Navigation & Rendering ==================== */
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  $("page-" + page).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  window.scrollTo({ top: 0, behavior: "instant" });
+  $("mainHeader").style.opacity = "1";
+  $("mainHeader").style.transform = "translateY(0)";
+  $("mainHeader").style.pointerEvents = "auto";
+  if (page === "customers") renderCustomers();
+  if (page === "daily") renderReportsPage();
+  if (page === "manage") renderBulkManage();
+  if (page === "settings") renderSettingsPage();
+}
+
+function enterSearchMode() {
+  document.body.classList.add("search-focus");
+  window.scrollTo(0, 0);
+}
+
+function exitSearchMode() {
+  $("searchInput").value = "";
+  document.body.classList.remove("search-focus");
+  $("searchInput").blur();
+  renderCustomers();
+}
+
+function renderAll() {
+  updateHeader();
+  renderCustomers();
+  if (currentPage === "daily") renderReportsPage();
+  if (currentPage === "manage") renderBulkManage();
+  if (currentPage === "settings") renderSettingsPage();
+}
+
+function updateHeader() {
+  $("hdrShopName").textContent = state.settings.shopName || "دفتر الديون الذكي";
+  $("hdrCustCount").textContent = state.customers.length;
+  $("btnLockNow").hidden = !state.settings.pin;
+  let totalDebt = 0, totalPaid = 0, overCnt = 0, limCnt = 0;
+  state.customers.forEach(c => {
+    const s = customerStats(c);
+    if (s.balance > 0) totalDebt += s.balance;
+    totalPaid += c.tx.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+    if (s.overdue) overCnt++;
+    if (s.limitReached) limCnt++;
+  });
+  $("kTotal").textContent = fmt(totalDebt);
+  $("kPaid").textContent = fmt(totalPaid);
+  $("kOver").textContent = overCnt;
+  $("kLim").textContent = limCnt;
+  updateSyncBadge();
+}
+
+function renderFilterPills() {
+  const defs = [
+    ["all", "الكل"],
+    ["limit", "وصلوا للحد"],
+    ["overdue", "متأخرون"],
+    ["healthy", "سليم"],
+    ["nophone", "بدون رقم"],
+    ["zero", "رصيد صفر"]
+  ];
+  $("filterPills").innerHTML = defs.map(([k, l]) =>
+    `<button class="pill ${currentFilter === k ? "on" : ""}" onclick="setFilter('${k}')">${l}</button>`
+  ).join("");
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  renderCustomers();
+}
+
+function renderCustomers() {
+  renderFilterPills();
+  const qNorm = normAr($("searchInput").value || "");
+  const qDigits = normalizeDigits($("searchInput").value || "");
+  const sortBy = $("sortSelect").value || "balance";
+
+  let list = state.customers.filter(c => {
+    if (!qNorm && !qDigits) return true;
+    const matchName = qNorm && normAr(c.name).includes(qNorm);
+    const matchP1 = qDigits && c.phone && c.phone.includes(qDigits);
+    const matchP2 = qDigits && c.phone2 && c.phone2.includes(qDigits);
+    return matchName || matchP1 || matchP2;
+  });
+
+  list = list.filter(c => {
+    const s = customerStats(c);
+    if (currentFilter === "limit") return s.limitReached || s.nearLimit;
+    if (currentFilter === "overdue") return s.overdue;
+    if (currentFilter === "healthy") return !s.limitReached && !s.overdue;
+    if (currentFilter === "nophone") return !c.phone && !c.phone2;
+    if (currentFilter === "zero") return s.balance === 0;
+    return true;
+  });
+
+  list.sort((a, b) => {
+    const sa = customerStats(a), sb = customerStats(b);
+    if (sortBy === "recent") return sb.lastTs - sa.lastTs;
+    if (sortBy === "name") return a.name.localeCompare(b.name, "ar");
+    return sb.balance - sa.balance;
+  });
+
+  const el = $("customerList");
+  if (!list.length) {
+    el.innerHTML = `<div class="card" style="text-align:center; padding:26px; color:var(--muted);">
+      لا يوجد زبائن مطابقون حالياً.<br/>أضف زبوناً من <b>➕ زبون جديد</b> أو استخدم الإضافة السريعة بالأعلى.
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c => {
+    const s = customerStats(c);
+    const barCls = s.limitReached ? "n" : s.nearLimit ? "w" : "";
+    let badges = "";
+    if (s.limitReached) badges += `<span class="badge b-neg">🚨 وصل للحد</span>`;
+    else if (s.nearLimit) badges += `<span class="badge b-warn">⚠️ اقترب من الحد</span>`;
+    if (s.overdue) badges += `<span class="badge b-warn">⏰ متأخر</span>`;
+    if (!badges) badges = `<span class="badge b-pos">✓ سليم</span>`;
+
+    if (c.phone) {
+      const w1 = waStatusLabel(c.wa1);
+      badges += `<span class="badge ${w1.cls}" title="حالة واتساب رقم 1">1:${w1.icon}</span>`;
+    }
+    if (c.phone2) {
+      const w2 = waStatusLabel(c.wa2);
+      badges += `<span class="badge ${w2.cls}" title="حالة واتساب رقم 2">2:${w2.icon}</span>`;
+    }
+
+    const barHtml = s.limit > 0 ? `
+      <div class="bar-wrap">
+        <div class="bar-meta">
+          <span>الحد المسموح: ${fmt(s.limit)}</span>
+          <b>${Math.min(100, Math.round(s.ratio))}%</b>
+        </div>
+        <div class="bar ${barCls}"><i style="width:${Math.min(100, s.ratio)}%"></i></div>
+      </div>` : "";
+
+    const phoneText = c.phone
+      ? `<span dir="ltr">${esc(formatPhonePretty(c.phone))}</span>` + (c.phone2 ? ` • <span dir="ltr">${esc(formatPhonePretty(c.phone2))}</span>` : "")
+      : `<span style="color:var(--warning);">بدون رقم جوال</span>`;
+
+    return `
+      <div class="cust-card ${s.limitReached ? "over-limit" : ""}">
+        <div class="cust-main" onclick="openDetailModal('${c.id}')">
+          <div class="cust-name">${esc(c.name)}</div>
+          <div class="cust-sub">${phoneText}</div>
+          <div class="badges-row">${badges}</div>
+          ${barHtml}
+        </div>
+        <div class="cust-end">
+          <div class="cust-amount ${s.balance > 0 ? "neg" : "pos"}" onclick="openDetailModal('${c.id}')">${fmt(s.balance)}</div>
+          <div class="quick-acts">
+            <button class="btn btn-outline btn-icon" title="اتصال" onclick="quickCallCustomer('${c.id}')">📞</button>
+            <button class="btn btn-ghost btn-icon" title="إرسال رسالة" onclick="openSendMsgModal('${c.id}','reminder')">💬</button>
+            <button class="btn btn-outline btn-icon" title="رابط صفحة الزبون الدائم" onclick="openSendMsgModal('${c.id}','link')">🔗</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+/* ==================== Quick Bot Entry with Duplicate Name Picker ==================== */
+$("botInput").addEventListener("keydown", e => { if (e.key === "Enter") processBot(); });
+
+function processBot() {
+  const inp = $("botInput");
+  const fb = $("botFeedback");
+  let raw = inp.value.trim();
+  if (!raw) return;
+
+  raw = raw.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  let type = "debt";
+  const prefixPay = raw.match(/^(دفع|دفعة|دفعه|سداد|تسديد|قبض)\s+/);
+  if (prefixPay) {
+    type = "pay";
+    raw = raw.slice(prefixPay[0].length).trim();
+  }
+
+  const m = raw.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*(.*)$/);
+  if (!m) {
+    fb.className = "bot-feedback error";
+    fb.innerHTML = `<span>⚠️ الصيغة: الاسم ثم المبلغ (مثال: <b>أحمد 150</b> أو <b>دفع أحمد 50</b>)</span>`;
+    return;
+  }
+
+  const nameQuery = m[1].trim();
+  const amount = parseFloat(m[2]);
+  const note = (m[3] || "").trim();
+
+  if (/(دفع|دفعة|دفعه|سداد|تسديد|قبض|واصل)/.test(note)) {
+    type = "pay";
+  }
+
+  if (!(amount > 0)) {
+    fb.className = "bot-feedback error";
+    fb.innerHTML = `<span>⚠️ يرجى إدخال مبلغ أكبر من صفر.</span>`;
+    return;
+  }
+
+  const qNorm = normAr(nameQuery);
+  const exact = state.customers.filter(c => normAr(c.name) === qNorm);
+  const partial = state.customers.filter(c => normAr(c.name).includes(qNorm));
+  const matches = exact.length === 1 ? exact : (partial.length ? partial : []);
+
+  if (!matches.length) {
+    fb.className = "bot-feedback error";
+    fb.innerHTML = `<span>⚠️ الاسم «<b>${esc(nameQuery)}</b>» غير موجود. أضفه أولاً من زر «➕ زبون جديد».</span>`;
+    return;
+  }
+
+  if (matches.length > 1) {
+    pendingPickBot = { type, amount, note };
+    $("pickCustHint").textContent = `وجدنا ${matches.length} زبائن يشابهون «${nameQuery}». اختر الزبون المطلوب لتسجيل ${type === "debt" ? "دين" : "دفعة"} بقيمة ${fmt(amount)}:`;
+    $("pickCustList").innerHTML = matches.map(c => `
+      <div class="log-item" style="cursor:pointer;" onclick="applyBotToCustomer('${c.id}')">
+        <div>
+          <b>${esc(c.name)}</b><br/>
+          <small class="mu">${c.phone ? formatPhonePretty(c.phone) : "بدون رقم"} • الرصيد: ${fmt(calcBalance(c))}</small>
+        </div>
+        <button class="btn btn-primary btn-sm">اختيار</button>
+      </div>
+    `).join("");
+    openModal("pickCustModal");
+    return;
+  }
+
+  commitBotTx(matches[0], type, amount, note);
+}
+
+function applyBotToCustomer(custId) {
+  closeModal("pickCustModal");
+  if (!pendingPickBot) return;
+  const c = state.customers.find(x => x.id === custId);
+  if (c) commitBotTx(c, pendingPickBot.type, pendingPickBot.amount, pendingPickBot.note);
+  pendingPickBot = null;
+}
+
+function commitBotTx(c, type, amount, note) {
+  const now = new Date();
+  const tx = {
+    id: uid("t"),
+    type,
+    amount,
+    note: note || (type === "debt" ? "دين سريع" : "دفعة سريعة"),
+    date: todayStr(),
+    time: now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    due: "",
+    ts: Date.now()
+  };
+  c.tx.push(tx);
+  lastBotUndo = { custId: c.id, txId: tx.id };
+  saveState(c.id);
+  $("botInput").value = "";
+  renderAll();
+
+  const s = customerStats(c);
+  const warn = s.limitReached ? " 🚨 [وصل للحد المسموح!]" : "";
+  const fb = $("botFeedback");
+  fb.className = "bot-feedback success";
+  fb.innerHTML = `
+    <span>✅ تم تسجيل ${type === "debt" ? "دين" : "دفعة"} <b>${fmt(amount)}</b> لـ <b>${esc(c.name)}</b> • الرصيد: <b>${fmt(s.balance)}</b>${warn}</span>
+    <button class="btn btn-outline btn-xs" onclick="undoLastBot()">↩️ تراجع</button>
+  `;
+}
+
+function undoLastBot() {
+  if (!lastBotUndo) return;
+  const c = state.customers.find(x => x.id === lastBotUndo.custId);
+  if (c) {
+    c.tx = c.tx.filter(t => t.id !== lastBotUndo.txId);
+    saveState(c.id);
+    renderAll();
+  }
+  lastBotUndo = null;
+  $("botFeedback").style.display = "none";
+  showToast("↩️ تم التراجع عن آخر عملية");
+}
+
+/* ==================== Add / Edit Customer Form + Auto-Duplicate + WhatsApp Check ==================== */
+function openCustomerFormModal(custId) {
+  editingCustomerId = custId;
+  const c = custId ? state.customers.find(x => x.id === custId) : null;
+  $("custFormTitle").textContent = c ? "✏️ تعديل بيانات الزبون" : "➕ زبون جديد";
+  $("fName").value = c ? c.name : "";
+  $("fLimit").value = c ? (c.limit || 0) : (state.settings.defLimit || 0);
+  $("fInitialWrap").hidden = !!c;
+  $("fInitial").value = "0";
+
+  const sp1 = splitPhone(c ? c.phone : "");
+  const sp2 = splitPhone(c ? c.phone2 : "");
+  $("fCc1").value = sp1.cc;
+  $("fPhone1").value = sp1.num;
+  $("fCc2").value = c && c.phone2 ? sp2.cc : "972";
+  $("fPhone2").value = sp2.num;
+
+  // Reset tracked previous full numbers cleanly to prevent stale state between opens
+  $("fPhone1").dataset.lastFull = c ? (c.phone || "") : "";
+  $("fPhone2").dataset.lastFull = c ? (c.phone2 || "") : "";
+
+  formWaState = {
+    wa1: c ? c.wa1 : "",
+    wa2: c ? c.wa2 : "",
+    p2Manual: !!(c && c.phone2)
+  };
+  $("fAutoDupBadge").hidden = true;
+  refreshFormPhonesUI();
+  openModal("custFormModal");
+  setTimeout(() => $("fName").focus(), 60);
+}
+
+function onFormPhone1Input() {
+  const prevFull1 = $("fPhone1").dataset.lastFull || "";
+  const clean1 = cleanLocal9($("fPhone1").value);
+  $("fPhone1").value = clean1;
+  const cc1 = $("fCc1").value;
+  const newFull1 = buildFullPhone(cc1, clean1);
+  if (newFull1 !== prevFull1) {
+    formWaState.wa1 = "";
+    $("fPhone1").dataset.lastFull = newFull1;
+  }
+
+  // Auto-duplicate +970 number to +972 in phone2 unless user manually edited phone2
+  if (clean1 && cc1 === "970" && !formWaState.p2Manual) {
+    $("fCc2").value = "972";
+    const prevFull2 = $("fPhone2").dataset.lastFull || "";
+    $("fPhone2").value = clean1;
+    const newFull2 = buildFullPhone("972", clean1);
+    if (newFull2 !== prevFull2) {
+      formWaState.wa2 = "";
+      $("fPhone2").dataset.lastFull = newFull2;
+    }
+    $("fAutoDupBadge").hidden = false;
+  } else if (!formWaState.p2Manual) {
+    $("fPhone2").value = "";
+    $("fPhone2").dataset.lastFull = "";
+    formWaState.wa2 = "";
+    $("fAutoDupBadge").hidden = true;
+  }
+  refreshFormPhonesUI();
+}
+
+function onFormPhone2Input() {
+  const prevFull2 = $("fPhone2").dataset.lastFull || "";
+  const clean2 = cleanLocal9($("fPhone2").value);
+  $("fPhone2").value = clean2;
+  formWaState.p2Manual = true;
+  $("fAutoDupBadge").hidden = true;
+  const newFull2 = buildFullPhone($("fCc2").value, clean2);
+  if (newFull2 !== prevFull2) {
+    formWaState.wa2 = "";
+    $("fPhone2").dataset.lastFull = newFull2;
+  }
+  refreshFormPhonesUI();
+}
+
+function refreshFormPhonesUI() {
+  const clean1 = cleanLocal9($("fPhone1").value);
+  const clean2 = cleanLocal9($("fPhone2").value);
+  $("fPhone2Wrap").hidden = !clean1 && !clean2;
+
+  const full1 = buildFullPhone($("fCc1").value, clean1);
+  const full2 = buildFullPhone($("fCc2").value, clean2);
+
+  renderWaCheckBox("fWaBox1", full1, formWaState.wa1, (st) => {
+    formWaState.wa1 = st;
+    refreshFormPhonesUI();
+  });
+  renderWaCheckBox("fWaBox2", full2, formWaState.wa2, (st) => {
+    formWaState.wa2 = st;
+    refreshFormPhonesUI();
+  });
+}
+
+function renderWaCheckBox(containerId, fullPhone, currentStatus, onSetStatus) {
+  const box = $(containerId);
+  if (!fullPhone || splitPhone(fullPhone).num.length < 9) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  const lbl = waStatusLabel(currentStatus);
+  box.innerHTML = `
+    <div class="wa-box-top">
+      <span>حالة واتساب (<b dir="ltr">${esc(formatPhonePretty(fullPhone))}</b>):</span>
+      <span class="badge ${lbl.cls}">${lbl.icon} ${lbl.txt}</span>
+    </div>
+    <div class="wa-actions">
+      <button type="button" class="wa-btn open-wa" data-act="open">🔍 فحص عبر واتساب</button>
+      <button type="button" class="wa-btn ${currentStatus === "yes" ? "active-yes" : ""}" data-act="yes">✅ لديه واتساب</button>
+      <button type="button" class="wa-btn ${currentStatus === "no" ? "active-no" : ""}" data-act="no">❌ لا يوجد</button>
+      ${currentStatus ? `<button type="button" class="wa-btn" data-act="reset">مسح</button>` : ""}
+    </div>
+    <div class="wa-note">${WA_NOTE_TEXT}</div>
+  `;
+  box.querySelector('[data-act="open"]').onclick = () => {
+    window.open("https://wa.me/" + fullPhone, "_blank");
+  };
+  box.querySelector('[data-act="yes"]').onclick = () => onSetStatus("yes");
+  box.querySelector('[data-act="no"]').onclick = () => onSetStatus("no");
+  const rst = box.querySelector('[data-act="reset"]');
+  if (rst) rst.onclick = () => onSetStatus("");
+}
+
+function saveCustomerForm() {
+  const name = $("fName").value.trim();
+  if (!name) return showToast("⚠️ يرجى كتابة اسم الزبون");
+
+  const p1Local = cleanLocal9($("fPhone1").value);
+  const p2Local = cleanLocal9($("fPhone2").value);
+  if (p1Local && p1Local.length !== 9) return showToast("⚠️ رقم الجوال 1 يجب أن يتكون من 9 أرقام بالضبط");
+  if (p2Local && p2Local.length !== 9) return showToast("⚠️ رقم الجوال 2 يجب أن يتكون من 9 أرقام بالضبط");
+
+  const full1 = buildFullPhone($("fCc1").value, p1Local);
+  const full2 = buildFullPhone($("fCc2").value, p2Local);
+  const limit = Math.max(0, parseFloat($("fLimit").value) || 0);
+
+  if (editingCustomerId) {
+    const c = state.customers.find(x => x.id === editingCustomerId);
+    if (!c) return;
+    c.name = name;
+    c.phone = full1;
+    c.phone2 = full2;
+    c.wa1 = full1 ? formWaState.wa1 : "";
+    c.wa2 = full2 ? formWaState.wa2 : "";
+    c.limit = limit;
+    saveState(c.id);
+    closeModal("custFormModal");
+    renderAll();
+    if (activeCustomerId === c.id && $("detailModal").classList.contains("open")) {
+      renderDetailModal(c.id);
+    }
+    showToast("✅ تم تحديث بيانات الزبون");
+  } else {
+    const initAmt = Math.max(0, parseFloat($("fInitial").value) || 0);
+    const c = ensureCustomerSchema({
+      id: uid("c"),
+      name,
+      phone: full1,
+      phone2: full2,
+      wa1: full1 ? formWaState.wa1 : "",
+      wa2: full2 ? formWaState.wa2 : "",
+      limit,
+      tx: initAmt > 0 ? [{
+        id: uid("t"),
+        type: "debt",
+        amount: initAmt,
+        note: "رصيد افتتاحي",
+        date: todayStr(),
+        time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+        due: "",
+        ts: Date.now()
+      }] : []
+    });
+    state.customers.push(c);
+    saveState(c.id);
+    closeModal("custFormModal");
+    renderAll();
+    showToast(`✅ تم إضافة ${name} بنجاح`);
+  }
+}
+
+/* ==================== Customer Detail Modal ==================== */
+function openDetailModal(id) {
+  activeCustomerId = id;
+  renderDetailModal(id);
+  openModal("detailModal");
+}
+
+function renderDetailModal(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return closeModal("detailModal");
+  const s = customerStats(c);
+  $("detName").textContent = c.name;
+
+  const barCls = s.limitReached ? "n" : s.nearLimit ? "w" : "";
+  const limHtml = s.limit > 0 ? `
+    <div style="margin-top:8px;">
+      <div class="bar-meta">
+        <span>استهلاك الحد المسموح (${fmt(s.limit)})</span>
+        <b>${Math.min(100, Math.round(s.ratio))}%</b>
+      </div>
+      <div class="bar ${barCls}"><i style="width:${Math.min(100, s.ratio)}%"></i></div>
+    </div>` : "";
+
+  const dbConfigured = !!getCleanRtdbUrl();
+  let syncBadge = `<span class="badge b-neg">🔴 الرابط موقوف</span>`;
+  if (c.shareEnabled) {
+    if (!dbConfigured) syncBadge = `<span class="badge b-warn">🟡 أضف Firebase في الإعدادات</span>`;
+    else if (state.syncQueue.upserts[c.id]) syncBadge = `<span class="badge b-warn">🟡 بانتظار المزامنة</span>`;
+    else if (c.lastSyncedAt) syncBadge = `<span class="badge b-pos">🟢 متزامن ومحدّث</span>`;
+    else syncBadge = `<span class="badge b-warn">🟡 لم يُزامن بعد</span>`;
+  }
+
+  const linkUrl = buildCustomerLink(c);
+
+  const txHtml = c.tx.length
+    ? c.tx.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(t => `
+      <div class="log-item">
+        <div>
+          <b class="${t.type === "debt" ? "neg" : "pos"}">${t.type === "debt" ? "دين +" : "دفعة -"} ${fmt(t.amount)}</b>
+          <div class="mu" style="font-size:0.76rem;">
+            📅 ${esc(t.date)} ${t.time ? "• 🕒 " + esc(t.time) : ""} ${t.due ? "• استحقاق: " + esc(t.due) : ""}
+          </div>
+          ${t.note ? `<div style="font-size:0.8rem;">${esc(t.note)}</div>` : ""}
+        </div>
+        <div class="tx-act-btns">
+          <button class="btn btn-ghost btn-xs" onclick="openEditTxModal('${c.id}','${t.id}')">✏️ تعديل</button>
+          <button class="btn btn-outline btn-xs" onclick="deleteTx('${c.id}','${t.id}')">حذف</button>
+        </div>
+      </div>
+    `).join("")
+    : `<p class="mu" style="text-align:center; padding:12px;">لا توجد عمليات مسجلة بعد.</p>`;
+
+  $("detBody").innerHTML = `
+    <div style="background:${s.limitReached ? "var(--danger-bg)" : "var(--primary-soft)"}; border:1.5px solid ${s.limitReached ? "var(--danger-border)" : "var(--primary-border)"}; border-radius:12px; padding:12px; margin-bottom:12px;">
+      <div class="mu">الرصيد الحالي</div>
+      <div style="font-size:1.75rem; font-weight:900;" class="${s.balance > 0 ? "neg" : "pos"}">${fmt(s.balance)}</div>
+      ${limHtml}
+    </div>
+
+    <div class="grid-2" style="margin-bottom:8px;">
+      <button class="btn btn-primary" onclick="openTxModal('${c.id}','debt')">➕ إضافة دين</button>
+      <button class="btn btn-success" onclick="openTxModal('${c.id}','pay')">💵 تسجيل دفعة</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <button class="btn btn-ghost" onclick="openSendMsgModal('${c.id}','reminder')">💬 إرسال تذكير</button>
+      <button class="btn btn-outline" onclick="quickCallCustomer('${c.id}')">📞 اتصال</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:12px;">
+      <button class="btn btn-outline" onclick="openCustomerFormModal('${c.id}')">✏️ تعديل البيانات</button>
+      <button class="btn btn-outline" onclick="openStatementModal('${c.id}')">📄 كشف حساب (PDF / صورة)</button>
+    </div>
+
+    ${c.phone ? `<div id="detWaBox1" class="wa-box" style="margin-bottom:8px;"></div>` : ""}
+    ${c.phone2 ? `<div id="detWaBox2" class="wa-box" style="margin-bottom:12px;"></div>` : ""}
+
+    <div class="link-card">
+      <div class="switch-row">
+        <b style="font-size:0.88rem; color:var(--primary-dark);">🔗 رابط صفحة الزبون الدائم</b>
+        ${syncBadge}
+      </div>
+      <div class="link-url-box">${esc(linkUrl)}</div>
+      <div class="grid-3" style="margin-bottom:6px;">
+        <button class="btn btn-primary btn-sm" onclick="openSendMsgModal('${c.id}','link')">📤 إرسال</button>
+        <button class="btn btn-success btn-sm" onclick="openQrModal('${c.id}')">📱 رمز QR</button>
+        <button class="btn btn-outline btn-sm" onclick="copyCustomerLink('${c.id}')">📋 نسخ</button>
+      </div>
+      <div class="grid-3">
+        <button class="btn btn-ghost btn-xs" onclick="openPortalPreview('${c.id}')">👁️ معاينة كزبون</button>
+        <button class="btn btn-outline btn-xs" onclick="toggleCustomerShare('${c.id}')">${c.shareEnabled ? "⏸️ إيقاف الرابط" : "▶️ تفعيل الرابط"}</button>
+        <button class="btn btn-outline btn-xs" onclick="regenerateCustomerToken('${c.id}')">🔄 تجديد الرابط</button>
+      </div>
+    </div>
+
+    <div style="font-weight:800; font-size:0.9rem; margin:10px 0 6px; color:var(--primary-dark);">📜 سجل الحركات (${c.tx.length})</div>
+    <div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:0 10px;">
+      ${txHtml}
+    </div>
+    <button class="btn btn-danger" style="width:100%; margin-top:12px;" onclick="confirmDeleteCustomer('${c.id}')">🗑️ حذف الزبون</button>
+  `;
+
+  if (c.phone) {
+    renderWaCheckBox("detWaBox1", c.phone, c.wa1, st => {
+      c.wa1 = st;
+      saveState();
+      renderDetailModal(c.id);
+      renderCustomers();
+      showToast("✓ تم حفظ حالة واتساب لرقم 1");
+    });
+  }
+  if (c.phone2) {
+    renderWaCheckBox("detWaBox2", c.phone2, c.wa2, st => {
+      c.wa2 = st;
+      saveState();
+      renderDetailModal(c.id);
+      renderCustomers();
+      showToast("✓ تم حفظ حالة واتساب لرقم 2");
+    });
+  }
+}
+
+function copyCustomerLink(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  const url = buildCustomerLink(c);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => showToast("📋 تم نسخ رابط الزبون الدائم"));
+  } else {
+    prompt("انسخ الرابط:", url);
+  }
+}
+
+function toggleCustomerShare(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  c.shareEnabled = !c.shareEnabled;
+  saveState(c.id);
+  if (!c.shareEnabled) deletePortalTokenCloud(c.shareToken);
+  renderDetailModal(id);
+  showToast(c.shareEnabled ? "✅ تم تفعيل رابط الزبون" : "⏸️ تم إيقاف رابط الزبون");
+}
+
+function regenerateCustomerToken(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  uiDialog({
+    title: "تجديد رابط الزبون",
+    msg: "سيتم إلغاء الرابط القديم وإنشاء رابط سري جديد لهذا الزبون. هل تريد المتابعة؟",
+    okText: "نعم، جدّد الرابط",
+    cancelText: "إلغاء",
+    onOk: () => {
+      const oldTok = c.shareToken;
+      c.shareToken = generateShareToken();
+      c.lastSyncedAt = null;
+      deletePortalTokenCloud(oldTok);
+      saveState(c.id);
+      renderDetailModal(id);
+      showToast("🔄 تم إنشاء رابط دائم جديد");
+    }
+  });
+}
+
+function deleteTx(custId, txId) {
+  uiDialog({
+    title: "حذف عملية",
+    msg: "هل تريد حذف هذه العملية من سجل الزبون؟",
+    okText: "حذف",
+    cancelText: "إلغاء",
+    onOk: () => {
+      const c = state.customers.find(x => x.id === custId);
+      if (!c) return;
+      c.tx = c.tx.filter(t => t.id !== txId);
+      saveState(c.id);
+      renderAll();
+      renderDetailModal(custId);
+      showToast("✓ تم حذف العملية");
+    }
+  });
+}
+
+function confirmDeleteCustomer(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  const bal = calcBalance(c);
+  const needWord = bal > 0;
+  uiDialog({
+    title: "حذف الزبون",
+    msg: (bal > 0 ? `⚠️ هذا الزبون عليه رصيد مستحق (${fmt(bal)}).\n` : "") + "حذف الزبون وكل سجله نهائياً؟" + (needWord ? "\nاكتب كلمة (حذف) للتأكيد:" : ""),
+    input: needWord,
+    placeholder: "حذف",
+    okText: "حذف نهائي",
+    cancelText: "إلغاء",
+    onOk: (val) => {
+      if (needWord && val.trim() !== "حذف") return showToast("لم يتم الحذف");
+      deletePortalTokenCloud(c.shareToken);
+      state.customers = state.customers.filter(x => x.id !== id);
+      saveState();
+      closeModal("detailModal");
+      renderAll();
+      showToast("✓ تم حذف الزبون");
+    }
+  });
+}
+
+/* ==================== Add / Edit Debt or Payment Modal ==================== */
+function openTxModal(custId, type) {
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  txCtx = { custId, type, editTxId: null };
+  $("txTypeWrap").hidden = true;
+  $("txTypeSelect").value = type;
+  $("txModalTitle").textContent = (type === "debt" ? "➕ إضافة دين — " : "💵 تسجيل دفعة — ") + c.name;
+  $("txDateLabel").textContent = type === "debt" ? "تاريخ الدين:" : "تاريخ الدفعة:";
+  $("txDueWrap").hidden = type !== "debt";
+  $("txAmt").value = "";
+  $("txDate").value = todayStr();
+  $("txDue").value = "";
+  $("txNote").value = "";
+  $("txSaveBtn").textContent = "حفظ";
+  $("txSaveBtn").className = "btn " + (type === "debt" ? "btn-primary" : "btn-success");
+  $("txSaveBtn").style.flex = "1";
+
+  renderTxQuickChips(c, type);
+  openModal("txModal");
+  setTimeout(() => $("txAmt").focus(), 60);
+}
+
+function openEditTxModal(custId, txId) {
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  const tx = c.tx.find(t => t.id === txId);
+  if (!tx) return;
+  txCtx = { custId, type: tx.type, editTxId: tx.id };
+  $("txTypeWrap").hidden = false;
+  $("txTypeSelect").value = tx.type;
+  $("txModalTitle").textContent = "✏️ تعديل حركة — " + c.name;
+  $("txDateLabel").textContent = tx.type === "debt" ? "تاريخ الدين:" : "تاريخ الدفعة:";
+  $("txDueWrap").hidden = tx.type !== "debt";
+  $("txAmt").value = tx.amount;
+  $("txDate").value = tx.date || todayStr();
+  $("txDue").value = tx.due || "";
+  $("txNote").value = tx.note || "";
+  $("txSaveBtn").textContent = "💾 حفظ التعديل";
+  $("txSaveBtn").className = "btn btn-primary";
+  $("txSaveBtn").style.flex = "1";
+
+  renderTxQuickChips(c, tx.type);
+  openModal("txModal");
+  setTimeout(() => $("txAmt").focus(), 60);
+}
+
+function onTxTypeChange() {
+  const t = $("txTypeSelect").value;
+  txCtx.type = t;
+  $("txDateLabel").textContent = t === "debt" ? "تاريخ الدين:" : "تاريخ الدفعة:";
+  $("txDueWrap").hidden = t !== "debt";
+  const c = state.customers.find(x => x.id === txCtx.custId);
+  if (c) renderTxQuickChips(c, t);
+}
+
+function renderTxQuickChips(c, type) {
+  const bal = calcBalance(c);
+  const chips = [50, 100, 200, 500].map(v =>
+    `<button type="button" class="chip" onclick="addQuickAmt(${v})">+${v}</button>`
+  ).join("");
+  const fullBtn = (!txCtx.editTxId && type === "pay" && bal > 0)
+    ? `<button type="button" class="chip full-pay" onclick="setFullPayAmt(${bal})">💯 كامل الرصيد (${bal})</button>`
+    : "";
+  $("txQuickChips").innerHTML = chips + fullBtn;
+}
+
+function addQuickAmt(v) {
+  const cur = parseFloat($("txAmt").value) || 0;
+  $("txAmt").value = cur + v;
+}
+
+function setFullPayAmt(bal) {
+  $("txAmt").value = bal;
+}
+
+function saveTxModal() {
+  const c = state.customers.find(x => x.id === txCtx.custId);
+  if (!c) return;
+  const amount = parseFloat($("txAmt").value);
+  if (!(amount > 0)) return showToast("⚠️ يرجى إدخال مبلغ صحيح أكبر من صفر");
+  const date = $("txDate").value || todayStr();
+  const type = txCtx.editTxId ? $("txTypeSelect").value : txCtx.type;
+  const due = type === "debt" ? ($("txDue").value || "") : "";
+  const note = $("txNote").value.trim();
+
+  if (txCtx.editTxId) {
+    const tx = c.tx.find(t => t.id === txCtx.editTxId);
+    if (!tx) return;
+    const oldDate = tx.date;
+    tx.type = type;
+    tx.amount = amount;
+    tx.note = note;
+    tx.date = date;
+    tx.due = due;
+    if (date !== oldDate) {
+      const parsed = Date.parse(date);
+      if (!isNaN(parsed)) tx.ts = parsed + 43200000;
+    }
+    saveState(c.id);
+    closeModal("txModal");
+    renderAll();
+    if ($("detailModal").classList.contains("open")) renderDetailModal(c.id);
+    showToast("✅ تم تعديل الحركة بنجاح");
+    return;
+  }
+
+  c.tx.push({
+    id: uid("t"),
+    type,
+    amount,
+    note,
+    date,
+    time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    due,
+    ts: Date.now()
+  });
+
+  saveState(c.id);
+  closeModal("txModal");
+  renderAll();
+  if ($("detailModal").classList.contains("open")) renderDetailModal(c.id);
+  showToast(type === "debt" ? "✅ تم تسجيل الدين" : "✅ تم تسجيل الدفعة");
+}
+
+/* ==================== Call, Single Reminder & Permanent Link Dispatch ==================== */
+function quickCallCustomer(id) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  if (!c.phone && !c.phone2) return showToast("⚠️ لا يوجد رقم جوال مسجل لهذا الزبون");
+  if (c.phone && c.phone2) {
+    uiDialog({
+      title: "📞 اختر رقم الاتصال",
+      msg: `اختر أي رقم تريد الاتصال به للزبون ${c.name}:`,
+      okText: formatPhonePretty(c.phone),
+      cancelText: formatPhonePretty(c.phone2),
+      onOk: () => { location.href = "tel:+" + c.phone; },
+      onCancel: () => { location.href = "tel:+" + c.phone2; }
+    });
+    return;
+  }
+  location.href = "tel:+" + (c.phone || c.phone2);
+}
+
+function openSendMsgModal(custId, mode) {
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  if (!c.phone && !c.phone2) return showToast("⚠️ أضف رقم جوال للزبون أولاً من تعديل البيانات");
+  const s = customerStats(c);
+  if (mode === "reminder" && s.balance <= 0) return showToast("لا يوجد دين مستحق على هذا الزبون حالياً");
+
+  msgCtx = {
+    custId,
+    mode,
+    chan: "wa",
+    tone: s.limitReached ? "limit" : "friendly"
+  };
+
+  $("sendMsgTitle").textContent = mode === "link" ? "🔗 إرسال رابط الحساب الدائم" : "💬 إرسال تذكير";
+  $("msgToneWrap").hidden = mode === "link";
+  $("msgToneSelect").value = msgCtx.tone;
+
+  const opts = [];
+  if (c.phone) opts.push(`<option value="${c.phone}">${formatPhonePretty(c.phone)} (${waStatusLabel(c.wa1).icon} رقم 1)</option>`);
+  if (c.phone2) opts.push(`<option value="${c.phone2}">${formatPhonePretty(c.phone2)} (${waStatusLabel(c.wa2).icon} رقم 2)</option>`);
+  $("msgPhoneSelect").innerHTML = opts.join("");
+  const pref = getPreferredPhoneForWa(c);
+  if (pref) $("msgPhoneSelect").value = pref;
+
+  setMsgChan("wa");
+  refreshMsgBody();
+  openModal("sendMsgModal");
+}
+
+function setMsgChan(ch) {
+  msgCtx.chan = ch;
+  $("chanWa").classList.toggle("on", ch === "wa");
+  $("chanSms").classList.toggle("on", ch === "sms");
+}
+
+function refreshMsgBody() {
+  const c = state.customers.find(x => x.id === msgCtx.custId);
+  if (!c) return;
+  const s = customerStats(c);
+  const tpl = msgCtx.mode === "link"
+    ? (state.settings.tpl.link || DEFAULT_TPL.link)
+    : (state.settings.tpl[$("msgToneSelect").value] || DEFAULT_TPL.friendly);
+
+  const txt = tpl
+    .split("{name}").join(c.name)
+    .split("{amount}").join(fmt(s.balance))
+    .split("{limit}").join(fmt(s.limit))
+    .split("{shop}").join(state.settings.shopName || "دفتر الديون الذكي")
+    .split("{link}").join(buildCustomerLink(c));
+  $("msgBodyTxt").value = txt;
+}
+
+function dispatchSingleMessage() {
+  const phone = $("msgPhoneSelect").value;
+  const msg = $("msgBodyTxt").value;
+  if (!phone) return;
+  if (msgCtx.chan === "wa") {
+    window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg), "_blank");
+  } else {
+    const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+    location.href = `sms:+${phone}${sep}body=${encodeURIComponent(msg)}`;
+  }
+  closeModal("sendMsgModal");
+}
+
+/* ==================== Bulk Reminder (2 Tabs + Checkboxes + Preserves Custom Message) ==================== */
+function openBulkReminderModal() {
+  bulkCtx.tab = "overdue";
+  bulkCtx.selectedIds = new Set();
+  bulkCtx.waQueue = [];
+  bulkCtx.waIdx = 0;
+  $("bulkWaBar").hidden = true;
+  renderBulkReminderModal(true);
+  openModal("bulkRemModal");
+}
+
+function getBulkLists() {
+  const overdue = state.customers.filter(c => customerStats(c).overdue && (c.phone || c.phone2));
+  const limit = state.customers.filter(c => customerStats(c).limitReached && (c.phone || c.phone2));
+  return { overdue, limit };
+}
+
+function switchBulkTab(tab) {
+  bulkCtx.tab = tab;
+  bulkCtx.selectedIds = new Set();
+  $("bulkWaBar").hidden = true;
+  renderBulkReminderModal(true);
+}
+
+function resetBulkDefaultMessage() {
+  const shop = state.settings.shopName || "دفتر الديون الذكي";
+  if (bulkCtx.tab === "limit") {
+    $("bulkMsgTxt").value = `عزيزنا الزبون، وصل حسابكم إلى الحد المسموح. يرجى تسديد جزء من الرصيد المستحق للمتابعة. مع الشكر — ${shop}`;
+  } else {
+    $("bulkMsgTxt").value = `مرحباً، نذكّركم بلطف بوجود رصيد مستحق السداد لدى ${shop}. نشكركم على حسن تعاونكم 🙏`;
+  }
+}
+
+function updateBulkSelectedCount() {
+  $("bulkSelectedCount").textContent = `المحدد: ${bulkCtx.selectedIds.size}`;
+}
+
+function renderBulkReminderModal(resetText = false) {
+  const { overdue, limit } = getBulkLists();
+  $("bulkCntOverdue").textContent = overdue.length;
+  $("bulkCntLimit").textContent = limit.length;
+  $("bulkTabOverdue").classList.toggle("on", bulkCtx.tab === "overdue");
+  $("bulkTabLimit").classList.toggle("on", bulkCtx.tab === "limit");
+
+  const list = bulkCtx.tab === "overdue" ? overdue : limit;
+  const box = $("bulkCheckList");
+
+  if (!list.length) {
+    box.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لا يوجد زبائن في هذه القائمة لديهم أرقام جوال حالياً.</p>`;
+  } else {
+    box.innerHTML = list.map(c => {
+      const checked = bulkCtx.selectedIds.has(c.id) ? "checked" : "";
+      const phone = getPreferredPhoneForWa(c);
+      return `
+        <div class="bulk-check-item">
+          <label class="bulk-check-left">
+            <input type="checkbox" data-bid="${c.id}" ${checked} onchange="toggleBulkItem('${c.id}', this.checked)" />
+            <div>
+              <b>${esc(c.name)}</b>
+              <div class="mu" style="font-size:0.75rem;">${fmt(calcBalance(c))} • <span dir="ltr">${esc(formatPhonePretty(phone))}</span></div>
+            </div>
+          </label>
+          <button class="btn btn-outline btn-xs" onclick="closeModal('bulkRemModal'); openSendMsgModal('${c.id}','reminder')">فردي</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  updateBulkSelectedCount();
+  if (resetText) resetBulkDefaultMessage();
+}
+
+function toggleBulkItem(id, checked) {
+  if (checked) bulkCtx.selectedIds.add(id);
+  else bulkCtx.selectedIds.delete(id);
+  updateBulkSelectedCount();
+}
+
+function toggleSelectAllBulk() {
+  const { overdue, limit } = getBulkLists();
+  const list = bulkCtx.tab === "overdue" ? overdue : limit;
+  if (bulkCtx.selectedIds.size === list.length) {
+    bulkCtx.selectedIds.clear();
+  } else {
+    list.forEach(c => bulkCtx.selectedIds.add(c.id));
+  }
+  $("bulkCheckList").querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.checked = bulkCtx.selectedIds.has(cb.dataset.bid);
+  });
+  updateBulkSelectedCount();
+}
+
+function sendBulkSmsNow() {
+  const ids = Array.from(bulkCtx.selectedIds);
+  if (!ids.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل من المربعات");
+  const phones = ids.map(id => {
+    const c = state.customers.find(x => x.id === id);
+    return c ? ("+" + getPreferredPhoneForSms(c)) : "";
+  }).filter(Boolean);
+  const msg = $("bulkMsgTxt").value.trim();
+  const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+  location.href = `sms:${phones.join(",")}${sep}body=${encodeURIComponent(msg)}`;
+}
+
+function startBulkWaQueue() {
+  const ids = Array.from(bulkCtx.selectedIds);
+  if (!ids.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل");
+  bulkCtx.waQueue = ids.map(id => state.customers.find(x => x.id === id)).filter(Boolean);
+  bulkCtx.waIdx = 0;
+  $("bulkWaBar").hidden = false;
+  sendNextBulkWa();
+}
+
+function sendNextBulkWa() {
+  if (bulkCtx.waIdx >= bulkCtx.waQueue.length) {
+    stopBulkWa();
+    showToast("✅ تم إرسال التذكير لكل المحددين");
+    return;
+  }
+  const c = bulkCtx.waQueue[bulkCtx.waIdx];
+  const phone = getPreferredPhoneForWa(c);
+  const msg = $("bulkMsgTxt").value.trim().replace(/عزيزنا الزبون/g, "عزيزي " + c.name);
+  bulkCtx.waIdx++;
+  $("bulkWaStatus").textContent = `تم فتح واتساب لـ (${c.name}) — ${bulkCtx.waIdx} من ${bulkCtx.waQueue.length}`;
+  window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg), "_blank");
+}
+
+function stopBulkWa() {
+  $("bulkWaBar").hidden = true;
+  bulkCtx.waQueue = [];
+  bulkCtx.waIdx = 0;
+}
+
+/* ==================== Statement Preview, Print PDF & Save PNG ==================== */
+function openStatementModal(custId) {
+  stmtCustomerId = custId;
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  $("stmtPreviewBody").innerHTML = buildStatementHtml(c);
+  openModal("stmtModal");
+}
+
+function buildStatementHtml(c, portalObj = null) {
+  const shop = portalObj ? portalObj.shopName : state.settings.shopName;
+  const cur = portalObj ? portalObj.cur : state.settings.cur;
+  const name = portalObj ? portalObj.customerName : c.name;
+  const phone = portalObj ? "" : formatPhonePretty(c.phone);
+  const balance = portalObj ? portalObj.balance : calcBalance(c);
+  const list = portalObj
+    ? (portalObj.tx || [])
+    : c.tx.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  const rows = list.map(t => `
+    <tr>
+      <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0;">${esc(t.date)}</td>
+      <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; color:${t.type === "debt" ? "#dc2626" : "#16a34a"}; font-weight:700;">${t.type === "debt" ? "دين" : "دفعة"}</td>
+      <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${fmt(t.amount, cur)}</td>
+      <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0;">${esc(t.note || "-")}</td>
+    </tr>
+  `).join("");
+
+  return `
+    <div style="border:1px solid #cbd5e1; border-radius:12px; padding:14px; background:#fff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f766e; padding-bottom:8px; margin-bottom:10px;">
+        <div>
+          <div style="font-size:1.05rem; font-weight:900; color:#0f766e;">${esc(shop)}</div>
+          <div style="font-size:0.82rem; color:#64748b;">كشف حساب الزبون: <b>${esc(name)}</b></div>
+        </div>
+        <div style="text-align:left; font-size:0.78rem; color:#64748b;">
+          <div>التاريخ: ${todayStr()}</div>
+          ${phone ? `<div dir="ltr">${esc(phone)}</div>` : ""}
+        </div>
+      </div>
+      <div style="background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; padding:9px 12px; display:flex; justify-content:space-between; margin-bottom:10px;">
+        <b>الرصيد المستحق الحالي:</b>
+        <b style="font-size:1.1rem; color:${balance > 0 ? "#dc2626" : "#16a34a"};">${fmt(balance, cur)}</b>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:0.82rem;" dir="rtl">
+        <thead>
+          <tr style="background:#f8fafc;">
+            <th style="text-align:right; padding:7px 6px; border-bottom:2px solid #cbd5e1;">التاريخ</th>
+            <th style="text-align:right; padding:7px 6px; border-bottom:2px solid #cbd5e1;">النوع</th>
+            <th style="text-align:right; padding:7px 6px; border-bottom:2px solid #cbd5e1;">المبلغ</th>
+            <th style="text-align:right; padding:7px 6px; border-bottom:2px solid #cbd5e1;">ملاحظة</th>
+          </tr>
+        </thead>
+        <tbody>${rows || '<tr><td colspan="4" style="text-align:center; padding:12px; color:#64748b;">لا توجد حركات</td></tr>'}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function printCurrentStatement() {
+  const c = state.customers.find(x => x.id === stmtCustomerId);
+  if (!c) return;
+  $("printArea").innerHTML = buildStatementHtml(c);
+  window.print();
+}
+
+function printPortalStatement() {
+  if (!portalPayload) return;
+  $("printArea").innerHTML = buildStatementHtml(null, portalPayload);
+  window.print();
+}
+
+function downloadStatementPng(customPayload = null) {
+  let shop, cur, name, phone, balance, txs;
+  if (customPayload) {
+    shop = customPayload.shopName;
+    cur = customPayload.cur || "₪";
+    name = customPayload.customerName;
+    phone = "";
+    balance = customPayload.balance;
+    txs = customPayload.tx || [];
+  } else {
+    const c = state.customers.find(x => x.id === stmtCustomerId);
+    if (!c) return;
+    shop = state.settings.shopName;
+    cur = state.settings.cur || "₪";
+    name = c.name;
+    phone = formatPhonePretty(c.phone);
+    balance = calcBalance(c);
+    txs = c.tx.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
+
+  const W = 900;
+  const rowH = 44;
+  const maxRows = Math.min(txs.length, 40);
+  const H = 290 + Math.max(1, maxRows) * rowH + 60;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "#0f766e";
+  ctx.fillRect(0, 0, W, 110);
+
+  ctx.direction = "rtl";
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 32px Tahoma, Arial, sans-serif";
+  ctx.fillText(shop || "دفتر الديون الذكي", W - 36, 52);
+  ctx.font = "20px Tahoma, Arial, sans-serif";
+  ctx.fillText("كشف حساب: " + name + (phone ? "  |  " + phone : ""), W - 36, 88);
+
+  ctx.textAlign = "left";
+  ctx.font = "18px Tahoma, Arial, sans-serif";
+  ctx.fillText("التاريخ: " + todayStr(), 36, 52);
+
+  ctx.fillStyle = "#f0fdfa";
+  ctx.fillRect(36, 132, W - 72, 64);
+  ctx.strokeStyle = "#99f6e4";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 132, W - 72, 64);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#115e59";
+  ctx.font = "bold 22px Tahoma, Arial, sans-serif";
+  ctx.fillText("الرصيد المستحق الحالي:", W - 56, 172);
+  ctx.textAlign = "left";
+  ctx.fillStyle = balance > 0 ? "#dc2626" : "#16a34a";
+  ctx.font = "bold 28px Tahoma, Arial, sans-serif";
+  ctx.fillText(fmt(balance, cur), 56, 174);
+
+  let y = 222;
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(36, y, W - 72, 42);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 18px Tahoma, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("التاريخ", W - 50, y + 28);
+  ctx.fillText("النوع", W - 210, y + 28);
+  ctx.fillText("المبلغ", W - 330, y + 28);
+  ctx.fillText("البيان / الملاحظة", W - 500, y + 28);
+
+  y += 42;
+  ctx.font = "17px Tahoma, Arial, sans-serif";
+  for (let i = 0; i < maxRows; i++) {
+    const t = txs[i];
+    if (i % 2 === 1) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(36, y, W - 72, rowH);
+    }
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath(); ctx.moveTo(36, y + rowH); ctx.lineTo(W - 36, y + rowH); ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(t.date || "", W - 50, y + 28);
+    ctx.fillStyle = t.type === "debt" ? "#dc2626" : "#16a34a";
+    ctx.fillText(t.type === "debt" ? "دين" : "دفعة", W - 210, y + 28);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(fmt(t.amount, cur), W - 330, y + 28);
+    ctx.fillText(String(t.note || "-").slice(0, 34), W - 500, y + 28);
+    y += rowH;
+  }
+
+  const a = document.createElement("a");
+  a.download = `كشف_حساب_${name}_${todayStr()}.png`;
+  a.href = canvas.toDataURL("image/png");
+  a.click();
+  showToast("🖼️ تم حفظ كشف الحساب كصورة PNG");
+}
+
+/* ==================== Top 5 Modal ==================== */
+function openTop5Modal() {
+  const top = state.customers
+    .map(c => ({ c, b: calcBalance(c) }))
+    .filter(x => x.b > 0)
+    .sort((a, b) => b.b - a.b)
+    .slice(0, 5);
+  $("top5Body").innerHTML = top.length
+    ? top.map((x, i) => `
+      <div class="log-item" style="cursor:pointer;" onclick="closeModal('top5Modal'); openDetailModal('${x.c.id}')">
+        <div><b>${i + 1}. ${esc(x.c.name)}</b></div>
+        <b class="neg">${fmt(x.b)}</b>
+      </div>
+    `).join("")
+    : `<p class="mu" style="text-align:center; padding:16px;">لا توجد ديون قائمة حالياً.</p>`;
+  openModal("top5Modal");
+}
+
+/* ==================== Reports & Sales (Daily / Weekly / Monthly) ==================== */
+function switchReportMode(mode) {
+  reportMode = mode;
+  $("repTabDaily").classList.toggle("on", mode === "daily");
+  $("repTabWeekly").classList.toggle("on", mode === "weekly");
+  $("repTabMonthly").classList.toggle("on", mode === "monthly");
+  $("repViewDaily").hidden = mode !== "daily";
+  $("repViewWeekly").hidden = mode !== "weekly";
+  $("repViewMonthly").hidden = mode !== "monthly";
+  renderReportsPage();
+}
+
+function renderReportsPage() {
+  if (reportMode === "daily") renderDailyLog();
+  else if (reportMode === "weekly") renderWeeklyReport();
+  else renderMonthlyReport();
+}
+
+function dateShiftStr(baseDateStr, deltaDays) {
+  const parts = baseDateStr.split("-").map(Number);
+  const d = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function collectAllTxInRange(startDate, endDate) {
+  const out = [];
+  state.customers.forEach(c => {
+    c.tx.forEach(t => {
+      if (t.date >= startDate && t.date <= endDate) {
+        out.push({ ...t, custId: c.id, custName: c.name });
+      }
+    });
+  });
+  return out;
+}
+
+function renderBarChart(containerId, buckets) {
+  const el = $(containerId);
+  const maxVal = Math.max(1, ...buckets.map(b => Math.max(b.debt, b.pay)));
+  el.innerHTML = buckets.map(b => {
+    const hDebt = Math.round((b.debt / maxVal) * 100);
+    const hPay = Math.round((b.pay / maxVal) * 100);
+    const tot = b.debt + b.pay;
+    return `
+      <div class="chart-col" title="${esc(b.fullLabel)}: ديون ${fmt(b.debt)} | تحصيلات ${fmt(b.pay)}">
+        <div class="chart-bars">
+          <div class="chart-bar debt" style="height:${b.debt > 0 ? Math.max(6, hDebt) : 2}%;"></div>
+          <div class="chart-bar pay" style="height:${b.pay > 0 ? Math.max(6, hPay) : 2}%;"></div>
+        </div>
+        <div class="chart-lbl">${esc(b.label)}</div>
+        <div class="chart-sub-val">${tot > 0 ? Math.round(b.debt) : "0"}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderTopPeriodCustomers(containerId, txs) {
+  const el = $(containerId);
+  const byCust = new Map();
+  txs.forEach(t => {
+    if (!byCust.has(t.custId)) byCust.set(t.custId, { id: t.custId, name: t.custName, debt: 0, pay: 0, count: 0 });
+    const row = byCust.get(t.custId);
+    if (t.type === "debt") row.debt += t.amount;
+    else row.pay += t.amount;
+    row.count++;
+  });
+  const top = Array.from(byCust.values())
+    .sort((a, b) => (b.debt + b.pay) - (a.debt + a.pay))
+    .slice(0, 5);
+
+  if (!top.length) {
+    el.innerHTML = `<p class="mu" style="text-align:center; padding:14px;">لا توجد حركات مسجلة في هذه الفترة.</p>`;
+    return;
+  }
+
+  el.innerHTML = top.map((r, i) => `
+    <div class="log-item" style="cursor:pointer;" onclick="openDetailModal('${r.id}')">
+      <div>
+        <b>${i + 1}. ${esc(r.name)}</b>
+        <div class="mu" style="font-size:0.76rem;">${r.count} حركة • ديون: <span class="neg">${fmt(r.debt)}</span> • دفعات: <span class="pos">${fmt(r.pay)}</span></div>
+      </div>
+      <b class="${(r.debt - r.pay) >= 0 ? "neg" : "pos"}">${fmt(r.debt - r.pay)}</b>
+    </div>
+  `).join("");
+}
+
+function getWeeklyRange() {
+  const mode = $("weeklyRangeSelect").value || "last7";
+  const today = todayStr();
+  if (mode === "last7") {
+    return { start: dateShiftStr(today, -6), end: today, title: "آخر 7 أيام" };
+  }
+  const parts = today.split("-").map(Number);
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  // Week starts Saturday (day 6 -> offset 0, Sunday 0 -> 1, ..., Friday 5 -> 6)
+  const daysSinceSat = (d.getDay() + 1) % 7;
+  const thisSat = dateShiftStr(today, -daysSinceSat);
+  if (mode === "thisWeek") {
+    return { start: thisSat, end: dateShiftStr(thisSat, 6), title: "هذا الأسبوع" };
+  }
+  const prevSat = dateShiftStr(thisSat, -7);
+  return { start: prevSat, end: dateShiftStr(prevSat, 6), title: "الأسبوع الماضي" };
+}
+
+function renderWeeklyReport() {
+  const { start, end, title } = getWeeklyRange();
+  const txs = collectAllTxInRange(start, end);
+  const debtSum = txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
+  const paySum = txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+  const rate = debtSum > 0 ? Math.min(999, Math.round((paySum / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
+
+  $("weeklyDateRangeLbl").textContent = `الفترة: ${start} إلى ${end} (${txs.length} حركة)`;
+  $("wkDebtSum").textContent = fmt(debtSum);
+  $("wkPaySum").textContent = fmt(paySum);
+  $("wkNetSum").textContent = fmt(debtSum - paySum);
+  $("wkRateSum").textContent = rate + "%";
+
+  const dayNames = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const buckets = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = dateShiftStr(start, i);
+    const p = dt.split("-").map(Number);
+    const dow = new Date(p[0], p[1] - 1, p[2]).getDay();
+    const dayTxs = txs.filter(t => t.date === dt);
+    buckets.push({
+      label: dayNames[dow],
+      fullLabel: `${dayNames[dow]} ${dt}`,
+      debt: dayTxs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0),
+      pay: dayTxs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0)
+    });
+  }
+  renderBarChart("weeklyBarChart", buckets);
+  renderTopPeriodCustomers("weeklyTopCusts", txs);
+}
+
+function renderMonthlyReport() {
+  const picker = $("monthlyPicker");
+  if (!picker.value) picker.value = todayStr().slice(0, 7);
+  const ym = picker.value;
+  const [yr, mo] = ym.split("-").map(Number);
+  const lastDay = new Date(yr, mo, 0).getDate();
+  const start = `${ym}-01`;
+  const end = `${ym}-${String(lastDay).padStart(2, "0")}`;
+
+  const txs = collectAllTxInRange(start, end);
+  const debtSum = txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
+  const paySum = txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+  const rate = debtSum > 0 ? Math.min(999, Math.round((paySum / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
+  const activeCusts = new Set(txs.map(t => t.custId)).size;
+
+  $("monthlyMetaLbl").textContent = `شهر ${ym} • ${txs.length} حركة لـ ${activeCusts} زبون نشط`;
+  $("moDebtSum").textContent = fmt(debtSum);
+  $("moPaySum").textContent = fmt(paySum);
+  $("moNetSum").textContent = fmt(debtSum - paySum);
+  $("moRateSum").textContent = rate + "%";
+
+  // 5 weekly buckets across the month (days 1-7, 8-14, 15-21, 22-28, 29-31)
+  const ranges = [[1, 7], [8, 14], [15, 21], [22, 28]];
+  if (lastDay > 28) ranges.push([29, lastDay]);
+  const buckets = ranges.map(([d1, d2], idx) => {
+    const s = `${ym}-${String(d1).padStart(2, "0")}`;
+    const e = `${ym}-${String(Math.min(d2, lastDay)).padStart(2, "0")}`;
+    const sub = txs.filter(t => t.date >= s && t.date <= e);
+    return {
+      label: `أسبوع ${idx + 1}`,
+      fullLabel: `الأسبوع ${idx + 1} (${d1}-${Math.min(d2, lastDay)})`,
+      debt: sub.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0),
+      pay: sub.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0)
+    };
+  });
+  renderBarChart("monthlyBarChart", buckets);
+  renderTopPeriodCustomers("monthlyTopCusts", txs);
+}
+
+function copyPeriodReport(kind) {
+  let title, debtTxt, payTxt, netTxt, rateTxt, meta;
+  if (kind === "weekly") {
+    title = `📆 التقرير الأسبوعي — ${state.settings.shopName}`;
+    meta = $("weeklyDateRangeLbl").textContent;
+    debtTxt = $("wkDebtSum").textContent;
+    payTxt = $("wkPaySum").textContent;
+    netTxt = $("wkNetSum").textContent;
+    rateTxt = $("wkRateSum").textContent;
+  } else {
+    title = `🗓️ التقرير الشهري — ${state.settings.shopName}`;
+    meta = $("monthlyMetaLbl").textContent;
+    debtTxt = $("moDebtSum").textContent;
+    payTxt = $("moPaySum").textContent;
+    netTxt = $("moNetSum").textContent;
+    rateTxt = $("moRateSum").textContent;
+  }
+  const text = [
+    title,
+    meta,
+    `• إجمالي المبيعات/الديون: ${debtTxt}`,
+    `• إجمالي التحصيلات: ${payTxt}`,
+    `• الصافي: ${netTxt}`,
+    `• نسبة التحصيل: ${rateTxt}`
+  ].join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast("📋 تم نسخ ملخص التقرير"));
+  } else {
+    prompt("انسخ التقرير:", text);
+  }
+}
+
+function renderDailyLog() {
+  const dateInput = $("dailyDate");
+  if (!dateInput.value) dateInput.value = todayStr();
+  const target = dateInput.value;
+
+  const dayTxs = [];
+  state.customers.forEach(c => {
+    c.tx.forEach(t => {
+      if (t.date === target) dayTxs.push({ ...t, custId: c.id, custName: c.name });
+    });
+  });
+  dayTxs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  const debtSum = dayTxs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
+  const paySum = dayTxs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+  $("dailyDebtSum").textContent = fmt(debtSum);
+  $("dailyPaySum").textContent = fmt(paySum);
+  $("dailyNetSum").textContent = fmt(debtSum - paySum);
+
+  const list = $("dailyLogList");
+  if (!dayTxs.length) {
+    list.innerHTML = `<p class="mu" style="text-align:center; padding:20px;">لا توجد حركات مسجلة في تاريخ ${esc(target)}</p>`;
+    return;
+  }
+
+  list.innerHTML = dayTxs.map(t => `
+    <div class="log-item">
+      <div style="flex:1; cursor:pointer;" onclick="openDetailModal('${t.custId}')">
+        <b>${esc(t.custName)}</b>
+        <span class="badge ${t.type === "debt" ? "b-neg" : "b-pos"}">${t.type === "debt" ? "دين +" : "دفعة -"}</span>
+        <div class="mu" style="font-size:0.78rem;">${esc(t.note || "-")} ${t.time ? "• 🕒 " + esc(t.time) : ""}</div>
+      </div>
+      <div class="tx-act-btns">
+        <b class="${t.type === "debt" ? "neg" : "pos"}" style="margin-inline-end:4px;">${t.type === "debt" ? "+" : "-"}${fmt(t.amount)}</b>
+        <button class="btn btn-ghost btn-xs" title="تعديل الحركة" onclick="openEditTxModal('${t.custId}','${t.id}')">✏️</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function copyDailySummary() {
+  const target = $("dailyDate").value || todayStr();
+  const lines = [`📊 ملخص مبيعات وحركات يوم ${target} — ${state.settings.shopName}`];
+  lines.push(`• ديون اليوم: ${$("dailyDebtSum").textContent}`);
+  lines.push(`• دفعات اليوم: ${$("dailyPaySum").textContent}`);
+  lines.push(`• صافي اليوم: ${$("dailyNetSum").textContent}`);
+  lines.push("----------------");
+  state.customers.forEach(c => {
+    c.tx.filter(t => t.date === target).forEach(t => {
+      lines.push(`${t.type === "debt" ? "🔴 دين" : "🟢 دفعة"} | ${c.name} | ${fmt(t.amount)} ${t.note ? "(" + t.note + ")" : ""}`);
+    });
+  });
+  const text = lines.join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast("📋 تم نسخ ملخص اليوم"));
+  } else {
+    prompt("انسخ ملخص اليوم:", text);
+  }
+}
+
+/* ==================== 100% Offline Pure-JS QR Code Generator (ISO/IEC 18004, EC-M, V1-15) ==================== */
+const QR_M_SPEC = {
+  1:  [26,  10, 1, 16, 0, 0],
+  2:  [44,  16, 1, 28, 0, 0],
+  3:  [70,  26, 1, 44, 0, 0],
+  4:  [100, 18, 2, 32, 0, 0],
+  5:  [134, 24, 2, 43, 0, 0],
+  6:  [172, 16, 4, 27, 0, 0],
+  7:  [196, 18, 4, 31, 0, 0],
+  8:  [242, 22, 2, 38, 2, 39],
+  9:  [292, 22, 3, 36, 2, 37],
+  10: [346, 26, 4, 43, 1, 44],
+  11: [404, 30, 1, 50, 4, 51],
+  12: [466, 22, 6, 36, 2, 37],
+  13: [532, 22, 8, 37, 1, 38],
+  14: [581, 24, 4, 40, 5, 41],
+  15: [655, 24, 5, 41, 5, 42]
+};
+
+const QR_ALIGN_POS = {
+  1: [],
+  2: [6, 18],
+  3: [6, 22],
+  4: [6, 26],
+  5: [6, 30],
+  6: [6, 34],
+  7: [6, 22, 38],
+  8: [6, 24, 42],
+  9: [6, 26, 46],
+  10: [6, 28, 50],
+  11: [6, 30, 54],
+  12: [6, 32, 58],
+  13: [6, 34, 62],
+  14: [6, 26, 46, 66],
+  15: [6, 26, 48, 70]
+};
+
+const QR_GF = (() => {
+  const exp = new Uint8Array(512);
+  const log = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    exp[i] = x;
+    log[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11D;
+  }
+  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+  return { exp, log };
+})();
+
+function qrGfMul(a, b) {
+  return (a === 0 || b === 0) ? 0 : QR_GF.exp[QR_GF.log[a] + QR_GF.log[b]];
+}
+
+function qrRsRemainder(data, ecLen) {
+  let gen = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const nxt = new Array(gen.length + 1).fill(0);
+    const factor = QR_GF.exp[i];
+    for (let j = 0; j < gen.length; j++) {
+      nxt[j] ^= gen[j];
+      nxt[j + 1] ^= qrGfMul(gen[j], factor);
+    }
+    gen = nxt;
+  }
+  const rem = data.concat(new Array(ecLen).fill(0));
+  for (let i = 0; i < data.length; i++) {
+    const coef = rem[i];
+    if (coef !== 0) {
+      for (let j = 1; j < gen.length; j++) {
+        rem[i + j] ^= qrGfMul(gen[j], coef);
+      }
+    }
+  }
+  return rem.slice(data.length);
+}
+
+function qrGenerateMatrix(text) {
+  const bytes = new TextEncoder().encode(text);
+  let ver = 0;
+  for (let v = 1; v <= 15; v++) {
+    const sp = QR_M_SPEC[v];
+    const dataCap = sp[2] * sp[3] + sp[4] * sp[5];
+    const ccBits = v < 10 ? 8 : 16;
+    if (4 + ccBits + bytes.length * 8 <= dataCap * 8) { ver = v; break; }
+  }
+  if (!ver) throw new Error("URL too long for QR");
+
+  const [, ecCw, g1b, g1d, g2b, g2d] = QR_M_SPEC[ver];
+  const dataCap = g1b * g1d + g2b * g2d;
+  const ccBits = ver < 10 ? 8 : 16;
+
+  const bits = [];
+  const pushBits = (val, len) => {
+    for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+  };
+  pushBits(4, 4);
+  pushBits(bytes.length, ccBits);
+  for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+  pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+  while (bits.length % 8 !== 0) bits.push(0);
+
+  const codewords = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let val = 0;
+    for (let j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
+    codewords.push(val);
+  }
+  for (let p = 0; codewords.length < dataCap; p++) {
+    codewords.push(p % 2 === 0 ? 0xEC : 0x11);
+  }
+
+  const dataBlocks = [], ecBlocks = [];
+  let pos = 0;
+  for (let i = 0; i < g1b; i++) {
+    const blk = codewords.slice(pos, pos + g1d); pos += g1d;
+    dataBlocks.push(blk); ecBlocks.push(qrRsRemainder(blk, ecCw));
+  }
+  for (let i = 0; i < g2b; i++) {
+    const blk = codewords.slice(pos, pos + g2d); pos += g2d;
+    dataBlocks.push(blk); ecBlocks.push(qrRsRemainder(blk, ecCw));
+  }
+
+  const finalCw = [];
+  const maxD = Math.max(...dataBlocks.map(b => b.length));
+  for (let i = 0; i < maxD; i++) {
+    for (const blk of dataBlocks) if (i < blk.length) finalCw.push(blk[i]);
+  }
+  for (let i = 0; i < ecCw; i++) {
+    for (const blk of ecBlocks) finalCw.push(blk[i]);
+  }
+
+  const size = ver * 4 + 17;
+  const mat = Array.from({ length: size }, () => new Uint8Array(size));
+  const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+  const setFunc = (r, c, v) => { mat[r][c] = v ? 1 : 0; isFunc[r][c] = 1; };
+
+  const drawFinder = (r0, c0) => {
+    for (let dr = -1; dr <= 7; dr++) {
+      for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (r >= 0 && r < size && c >= 0 && c < size) {
+          const outer = (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) || (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6));
+          const inner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+          setFunc(r, c, outer || inner);
+        }
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  for (let i = 8; i < size - 8; i++) {
+    setFunc(6, i, i % 2 === 0);
+    setFunc(i, 6, i % 2 === 0);
+  }
+
+  const apos = QR_ALIGN_POS[ver];
+  for (const r0 of apos) {
+    for (const c0 of apos) {
+      if ((r0 === 6 && c0 === 6) || (r0 === 6 && c0 === size - 7) || (r0 === size - 7 && c0 === 6)) continue;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          setFunc(r0 + dr, c0 + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < 9; i++) {
+    if (i !== 6) { setFunc(8, i, 0); setFunc(i, 8, 0); }
+  }
+  for (let i = 0; i < 8; i++) {
+    setFunc(8, size - 1 - i, 0);
+    setFunc(size - 1 - i, 8, 0);
+  }
+  setFunc(size - 8, 8, 1);
+
+  if (ver >= 7) {
+    let rem = ver;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) ? 0x1F25 : 0);
+    const vbits = (ver << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const bit = (vbits >> i) & 1;
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      setFunc(a, b, bit);
+      setFunc(b, a, bit);
+    }
+  }
+
+  const allBits = [];
+  for (const cw of finalCw) {
+    for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1);
+  }
+
+  let bIdx = 0, up = true;
+  for (let col = size - 1; col >= 1; col -= 2) {
+    if (col === 6) col--;
+    for (let step = 0; step < size; step++) {
+      const r = up ? (size - 1 - step) : step;
+      for (let dc = 0; dc >= -1; dc--) {
+        const c = col + dc;
+        if (!isFunc[r][c]) {
+          mat[r][c] = bIdx < allBits.length ? allBits[bIdx] : 0;
+          bIdx++;
+        }
+      }
+    }
+    up = !up;
+  }
+
+  const maskCond = (m, r, c) => {
+    if (m === 0) return (r + c) % 2 === 0;
+    if (m === 1) return r % 2 === 0;
+    if (m === 2) return c % 3 === 0;
+    if (m === 3) return (r + c) % 3 === 0;
+    if (m === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+    if (m === 5) return ((r * c) % 2 + (r * c) % 3) === 0;
+    if (m === 6) return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+    return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+  };
+
+  const drawFormat = (grid, maskId) => {
+    const data5 = maskId; // EC M = 00
+    let rem = data5;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) ? 0x537 : 0);
+    const fbits = ((data5 << 10) | rem) ^ 0x5412;
+    for (let i = 0; i < 6; i++) grid[8][i] = (fbits >> (14 - i)) & 1;
+    grid[8][7] = (fbits >> 8) & 1;
+    grid[8][8] = (fbits >> 7) & 1;
+    grid[7][8] = (fbits >> 6) & 1;
+    for (let i = 0; i < 6; i++) grid[5 - i][8] = (fbits >> (5 - i)) & 1;
+    for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = (fbits >> (14 - i)) & 1;
+    for (let i = 0; i < 8; i++) grid[8][size - 8 + i] = (fbits >> (7 - i)) & 1;
+  };
+
+  const calcPenalty = (grid) => {
+    let score = 0, dark = 0;
+    for (let r = 0; r < size; r++) {
+      let run = 1;
+      for (let c = 0; c < size; c++) {
+        dark += grid[r][c];
+        if (c > 0) {
+          if (grid[r][c] === grid[r][c - 1]) { run++; if (run === 5) score += 3; else if (run > 5) score++; }
+          else run = 1;
+        }
+      }
+    }
+    for (let c = 0; c < size; c++) {
+      let run = 1;
+      for (let r = 1; r < size; r++) {
+        if (grid[r][c] === grid[r - 1][c]) { run++; if (run === 5) score += 3; else if (run > 5) score++; }
+        else run = 1;
+      }
+    }
+    for (let r = 0; r < size - 1; r++) {
+      for (let c = 0; c < size - 1; c++) {
+        const v = grid[r][c];
+        if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) score += 3;
+      }
+    }
+    const k = Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size));
+    return score + k * 10;
+  };
+
+  let bestGrid = null, bestPen = 1e9;
+  for (let m = 0; m < 8; m++) {
+    const g = mat.map(row => new Uint8Array(row));
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (!isFunc[r][c] && maskCond(m, r, c)) g[r][c] ^= 1;
+      }
+    }
+    drawFormat(g, m);
+    const p = calcPenalty(g);
+    if (p < bestPen) { bestPen = p; bestGrid = g; }
+  }
+  return bestGrid;
+}
+
+function drawQrOnCanvas(canvas, text, targetSize = 260) {
+  const grid = qrGenerateMatrix(text);
+  const n = grid.length;
+  const quiet = 4;
+  const totalMods = n + quiet * 2;
+  const scale = Math.max(4, Math.floor(targetSize / totalMods));
+  const px = totalMods * scale;
+  canvas.width = px;
+  canvas.height = px;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = "#0f172a";
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (grid[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+    }
+  }
+}
+
+function openQrModal(custId) {
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  qrCustomerId = custId;
+  const url = buildCustomerLink(c);
+  $("qrModalTitle").textContent = "📱 رمز QR — " + c.name;
+  $("qrCustNameLbl").textContent = c.name;
+  $("qrUrlText").textContent = url;
+  $("qrWarnBox").hidden = /^https?:\/\//i.test(url);
+
+  try {
+    drawQrOnCanvas($("qrCanvas"), url, 280);
+  } catch (err) {
+    showToast("⚠️ الرابط طويل جداً لتوليد رمز QR");
+    return;
+  }
+  openModal("qrModal");
+}
+
+function copyQrLink() {
+  if (qrCustomerId) copyCustomerLink(qrCustomerId);
+}
+
+function buildQrCardCanvas(c) {
+  const url = buildCustomerLink(c);
+  const qrTmp = document.createElement("canvas");
+  drawQrOnCanvas(qrTmp, url, 380);
+
+  const W = 540;
+  const H = 640;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "#0f766e";
+  ctx.fillRect(0, 0, W, 118);
+
+  ctx.direction = "rtl";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 28px Tahoma, Arial, sans-serif";
+  ctx.fillText(state.settings.shopName || "دفتر الديون الذكي", W / 2, 54);
+  ctx.font = "20px Tahoma, Arial, sans-serif";
+  ctx.fillText("بطاقة متابعة الحساب الشخصي", W / 2, 92);
+
+  const qrSize = 360;
+  const qrX = (W - qrSize) / 2;
+  const qrY = 148;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(qrTmp, qrX, qrY, qrSize, qrSize);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 26px Tahoma, Arial, sans-serif";
+  ctx.fillText(c.name, W / 2, 558);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "17px Tahoma, Arial, sans-serif";
+  ctx.fillText("امسح الرمز بكاميرا الجوال لعرض حسابك ومشترياتك", W / 2, 598);
+
+  return cv;
+}
+
+function downloadQrCardPng() {
+  const c = state.customers.find(x => x.id === qrCustomerId);
+  if (!c) return;
+  const cv = buildQrCardCanvas(c);
+  const a = document.createElement("a");
+  a.download = `QR_${c.name}.png`;
+  a.href = cv.toDataURL("image/png");
+  a.click();
+  showToast("🖼️ تم حفظ بطاقة QR كصورة PNG");
+}
+
+function printQrCard() {
+  const c = state.customers.find(x => x.id === qrCustomerId);
+  if (!c) return;
+  const cv = buildQrCardCanvas(c);
+  const dataUrl = cv.toDataURL("image/png");
+  $("printArea").innerHTML = `<div style="text-align:center; padding-top:20px;"><img src="${dataUrl}" style="max-width:380px; width:100%; border:1px solid #ccc; border-radius:12px;" /></div>`;
+  window.print();
+}
+
+/* ==================== Bulk Manage Page (Phone 1 + Phone 2 + WhatsApp 1 & 2 + Limit) ==================== */
+function renderBulkManage() {
+  const qNorm = normAr($("bulkManageSearch").value || "");
+  const qDigits = normalizeDigits($("bulkManageSearch").value || "");
+  const list = state.customers
+    .filter(c => {
+      if (!qNorm && !qDigits) return true;
+      return (qNorm && normAr(c.name).includes(qNorm)) ||
+             (qDigits && c.phone && c.phone.includes(qDigits)) ||
+             (qDigits && c.phone2 && c.phone2.includes(qDigits));
+    })
+    .sort((a, b) => calcBalance(b) - calcBalance(a));
+
+  const el = $("bulkManageList");
+  if (!list.length) {
+    el.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لا يوجد زبائن</p>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c => {
+    const sp1 = splitPhone(c.phone);
+    const sp2 = splitPhone(c.phone2);
+    const w1 = waStatusLabel(c.wa1);
+    const w2 = waStatusLabel(c.wa2);
+    const showP2 = !!(c.phone || c.phone2);
+    return `
+      <div class="bulk-card">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <b>${esc(c.name)}</b>
+          <span class="mu">الرصيد: <b class="${calcBalance(c) > 0 ? "neg" : "pos"}">${fmt(calcBalance(c))}</b></span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div>
+            <span class="bulk-sub-label">رقم الجوال 1 (9 أرقام):</span>
+            <div class="phone-row">
+              <input type="tel" inputmode="numeric" maxlength="9" value="${esc(sp1.num)}" placeholder="590000000" oninput="this.value=cleanLocal9(this.value)" onchange="inlineUpdatePhone('${c.id}', 1, this.value, this.nextElementSibling.value)" />
+              <select style="min-width:112px;" onchange="inlineUpdatePhone('${c.id}', 1, this.previousElementSibling.value, this.value)">
+                <option value="970" ${sp1.cc === "970" ? "selected" : ""}>فلسطين +970</option>
+                <option value="972" ${sp1.cc === "972" ? "selected" : ""}>إسرائيل +972</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <span class="bulk-sub-label">الحد المسموح (₪):</span>
+            <input type="number" inputmode="decimal" value="${c.limit || 0}" placeholder="الحد المسموح" onchange="inlineUpdateLimit('${c.id}', this.value)" />
+          </div>
+        </div>
+
+        ${c.phone ? `
+          <div class="wa-actions" style="align-items:center; margin-bottom:8px;">
+            <span class="badge ${w1.cls}">1: ${w1.icon} ${w1.txt}</span>
+            <button class="wa-btn open-wa" onclick="window.open('https://wa.me/${c.phone}','_blank')">🔍 فحص 1</button>
+            <button class="wa-btn ${c.wa1 === "yes" ? "active-yes" : ""}" onclick="inlineSetWa('${c.id}', 1, 'yes')">✅ واتساب</button>
+            <button class="wa-btn ${c.wa1 === "no" ? "active-no" : ""}" onclick="inlineSetWa('${c.id}', 1, 'no')">❌ لا</button>
+          </div>` : ""}
+
+        ${showP2 ? `
+          <div style="border-top:1px dashed var(--border); padding-top:8px;">
+            <span class="bulk-sub-label">رقم الجوال 2 (9 أرقام):</span>
+            <div class="phone-row" style="margin-bottom:${c.phone2 ? "6px" : "0"};">
+              <input type="tel" inputmode="numeric" maxlength="9" value="${esc(sp2.num)}" placeholder="590000000" oninput="this.value=cleanLocal9(this.value)" onchange="inlineUpdatePhone('${c.id}', 2, this.value, this.nextElementSibling.value)" />
+              <select style="min-width:112px;" onchange="inlineUpdatePhone('${c.id}', 2, this.previousElementSibling.value, this.value)">
+                <option value="972" ${(c.phone2 ? sp2.cc : "972") === "972" ? "selected" : ""}>إسرائيل +972</option>
+                <option value="970" ${(c.phone2 ? sp2.cc : "972") === "970" ? "selected" : ""}>فلسطين +970</option>
+              </select>
+            </div>
+            ${c.phone2 ? `
+              <div class="wa-actions" style="align-items:center;">
+                <span class="badge ${w2.cls}">2: ${w2.icon} ${w2.txt}</span>
+                <button class="wa-btn open-wa" onclick="window.open('https://wa.me/${c.phone2}','_blank')">🔍 فحص 2</button>
+                <button class="wa-btn ${c.wa2 === "yes" ? "active-yes" : ""}" onclick="inlineSetWa('${c.id}', 2, 'yes')">✅ واتساب</button>
+                <button class="wa-btn ${c.wa2 === "no" ? "active-no" : ""}" onclick="inlineSetWa('${c.id}', 2, 'no')">❌ لا</button>
+              </div>` : ""}
+          </div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function inlineUpdatePhone(id, slot, localVal, cc) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  const clean = cleanLocal9(localVal);
+  if (clean && clean.length !== 9) return showToast("⚠️ أدخل 9 أرقام بالضبط");
+  const full = buildFullPhone(cc, clean);
+  if (slot === 1) {
+    if (c.phone !== full) {
+      c.phone = full;
+      c.wa1 = "";
+    }
+    if (clean && cc === "970" && !c.phone2) {
+      c.phone2 = buildFullPhone("972", clean);
+      c.wa2 = "";
+    }
+  } else {
+    if (c.phone2 !== full) {
+      c.phone2 = full;
+      c.wa2 = "";
+    }
+  }
+  saveState(c.id);
+  renderAll();
+  showToast(`✓ تم حفظ رقم الجوال ${slot}`);
+}
+
+function inlineUpdateLimit(id, val) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  c.limit = Math.max(0, parseFloat(val) || 0);
+  saveState(c.id);
+  renderAll();
+  showToast("✓ تم تحديث الحد المسموح");
+}
+
+function inlineSetWa(id, slot, st) {
+  const c = state.customers.find(x => x.id === id);
+  if (!c) return;
+  if (slot === 1) c.wa1 = st;
+  else c.wa2 = st;
+  saveState();
+  renderAll();
+  showToast(`✓ تم حفظ حالة واتساب لرقم ${slot}`);
+}
+
+function importBulkText() {
+  const txt = $("bulkText").value.trim();
+  if (!txt) return;
+  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let count = 0;
+  lines.forEach(line => {
+    let name = "", phone = "", amount = 0, limit = state.settings.defLimit || 0;
+    if (line.includes("|")) {
+      const p = line.split("|").map(x => x.trim());
+      name = p[0] || "";
+      phone = p[1] || "";
+      amount = parseFloat(p[2]) || 0;
+      if (p[3]) limit = parseFloat(p[3]) || limit;
+    } else {
+      const m = line.match(/(\d+(?:\.\d+)?)\s*$/);
+      name = m ? line.slice(0, m.index).trim() : line;
+      amount = m ? parseFloat(m[1]) : 0;
+    }
+    if (!name) return;
+    let c = state.customers.find(x => normAr(x.name) === normAr(name));
+    const sp = splitPhone(phone);
+    const full1 = buildFullPhone(sp.cc, sp.num);
+    if (!c) {
+      c = ensureCustomerSchema({ name, phone: full1, limit, tx: [] });
+      if (full1 && sp.cc === "970") c.phone2 = buildFullPhone("972", sp.num);
+      state.customers.push(c);
+    } else if (full1) {
+      c.phone = full1;
+    }
+    if (amount > 0) {
+      c.tx.push({ id: uid("t"), type: "debt", amount, note: "استيراد قائمة", date: todayStr(), time: "", due: "", ts: Date.now() });
+    }
+    if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
+    count++;
+  });
+  saveState();
+  flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+  $("bulkText").value = "";
+  renderAll();
+  showToast(`✅ تم استيراد ${count} سجل بنجاح`);
+}
+
+/* ==================== Settings Page ==================== */
+function renderSettingsPage() {
+  $("setShopName").value = state.settings.shopName || "";
+  $("setDefLimit").value = state.settings.defLimit || 0;
+  $("setSiteBaseUrl").value = state.settings.siteBaseUrl || "";
+  $("setRtdbUrl").value = state.settings.rtdbUrl || "";
+  $("setTplFriendly").value = state.settings.tpl.friendly || DEFAULT_TPL.friendly;
+  $("setTplLimit").value = state.settings.tpl.limit || DEFAULT_TPL.limit;
+  $("setTplLink").value = state.settings.tpl.link || DEFAULT_TPL.link;
+
+  const b = $("backupStatusBanner");
+  if (!state.settings.lastBackupAt) {
+    b.style.background = "var(--warning-bg)";
+    b.style.color = "#92400e";
+    b.style.border = "1px solid var(--warning-border)";
+    b.textContent = "⚠️ لم تأخذ نسخة احتياطية Excel بعد. يُنصح بحفظ نسخة احتياطية أسبوعياً.";
+  } else {
+    const days = Math.floor((Date.now() - state.settings.lastBackupAt) / 86400000);
+    const dt = new Date(state.settings.lastBackupAt).toLocaleDateString("en-GB");
+    if (days >= 7) {
+      b.style.background = "var(--warning-bg)";
+      b.style.color = "#92400e";
+      b.style.border = "1px solid var(--warning-border)";
+      b.textContent = `⚠️ آخر نسخة احتياطية منذ ${days} يوماً (${dt}). خذ نسخة Excel جديدة الآن.`;
+    } else {
+      b.style.background = "var(--success-bg)";
+      b.style.color = "#166534";
+      b.style.border = "1px solid var(--success-border)";
+      b.textContent = `✅ آخر نسخة احتياطية Excel محفوظة بتاريخ: ${dt}`;
+    }
+  }
+  updateSyncBadge();
+}
+
+function saveGeneralSettings() {
+  state.settings.shopName = $("setShopName").value.trim() || "دفتر الديون الذكي";
+  state.settings.defLimit = Math.max(0, parseFloat($("setDefLimit").value) || 0);
+  state.settings.tpl.friendly = $("setTplFriendly").value.trim() || DEFAULT_TPL.friendly;
+  state.settings.tpl.limit = $("setTplLimit").value.trim() || DEFAULT_TPL.limit;
+  state.settings.tpl.link = $("setTplLink").value.trim() || DEFAULT_TPL.link;
+  saveState();
+  renderAll();
+  showToast("✅ تم حفظ الإعدادات ونصوص التذكير");
+}
+
+function savePortalSettings() {
+  const rawDb = $("setRtdbUrl").value.trim();
+  if (rawDb && !sanitizeRtdbUrl(rawDb)) {
+    return showToast("⚠️ رابط Firebase يجب أن يبدأ بـ https:// وينتهي بـ firebaseio.com أو firebasedatabase.app");
+  }
+  state.settings.siteBaseUrl = $("setSiteBaseUrl").value.trim();
+  state.settings.rtdbUrl = sanitizeRtdbUrl(rawDb);
+  saveState();
+  updateSyncBadge();
+  showToast("✅ تم حفظ إعدادات الرابط الدائم");
+  if (state.settings.rtdbUrl && getPendingSyncCount() > 0 && navigator.onLine) {
+    flushSyncQueue({ notifyOnSuccess: true });
+  }
+}
+
+/* ==================== PIN Lock ==================== */
+function hashPin(p) {
+  let h = 0;
+  for (let i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) | 0;
+  return "h" + h;
+}
+
+function configurePin() {
+  if (state.settings.pin) {
+    uiDialog({
+      title: "إلغاء رمز القفل PIN",
+      msg: "رمز القفل مفعل حالياً. هل تريد إلغاءه؟",
+      okText: "نعم، إلغاء القفل",
+      cancelText: "إبقاء القفل",
+      onOk: () => {
+        state.settings.pin = null;
+        saveState();
+        updateHeader();
+        showToast("🔓 تم إلغاء رمز القفل");
+      }
+    });
+  } else {
+    uiDialog({
+      title: "تعيين رمز قفل PIN",
+      msg: "أدخل رمزاً رقمياً (4 إلى 8 أرقام) لقفل الدفتر:",
+      input: true,
+      placeholder: "مثال: 1234",
+      okText: "تفعيل القفل",
+      cancelText: "إلغاء",
+      onOk: (val) => {
+        const clean = normalizeDigits(val);
+        if (clean.length < 4) return showToast("⚠️ أدخل 4 أرقام على الأقل");
+        state.settings.pin = hashPin(clean);
+        saveState();
+        updateHeader();
+        showToast("🔒 تم تفعيل رمز القفل PIN");
+      }
+    });
+  }
+}
+
+function lockApp() {
+  if (!state.settings.pin) return;
+  $("pinInput").value = "";
+  $("pinErr").textContent = "";
+  $("lockScreen").hidden = false;
+  setTimeout(() => $("pinInput").focus(), 50);
+}
+
+function tryUnlock() {
+  const v = normalizeDigits($("pinInput").value);
+  if (hashPin(v) === state.settings.pin) {
+    $("lockScreen").hidden = true;
+    document.body.classList.remove("privacy-blur");
+    renderAll();
+  } else {
+    $("pinErr").textContent = "رمز خاطئ، حاول مرة أخرى";
+    $("pinInput").value = "";
+  }
+}
+$("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") tryUnlock(); });
+
+function resetAllData() {
+  uiDialog({
+    title: "⚠️ مسح جميع البيانات",
+    msg: "سيتم حذف كل الزبائن والحركات نهائياً! اكتب كلمة (مسح) للتأكيد:",
+    input: true,
+    placeholder: "مسح",
+    okText: "مسح نهائي",
+    cancelText: "إلغاء",
+    onOk: (val) => {
+      if (val.trim() !== "مسح") return showToast("لم يتم المسح");
+      state.customers = [];
+      state.syncQueue = { upserts: {}, deletes: {} };
+      saveState();
+      renderAll();
+      showToast("✓ تم مسح جميع البيانات");
+    }
+  });
+}
+
+/* ==================== Real Native .XLSX Generator & Reader (100% Offline) ==================== */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function makeZip(entries) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const centrals = [];
+  let offset = 0;
+
+  for (const { name, data } of entries) {
+    const nameBytes = enc.encode(name);
+    const dataBytes = typeof data === "string" ? enc.encode(data) : data;
+    const crc = crc32(dataBytes);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, dataBytes.length, true);
+    dv.setUint32(22, dataBytes.length, true);
+    dv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+
+    parts.push(lh, dataBytes);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(ch.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint16(8, 0x0800, true);
+    cdv.setUint16(10, 0, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, dataBytes.length, true);
+    cdv.setUint32(24, dataBytes.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centrals.push(ch);
+
+    offset += lh.length + dataBytes.length;
+  }
+
+  const centralSize = centrals.reduce((a, b) => a + b.length, 0);
+  const eocd = new Uint8Array(22);
+  const edv = new DataView(eocd.buffer);
+  edv.setUint32(0, 0x06054b50, true);
+  edv.setUint16(8, entries.length, true);
+  edv.setUint16(10, entries.length, true);
+  edv.setUint32(12, centralSize, true);
+  edv.setUint32(16, offset, true);
+
+  return new Blob([...parts, ...centrals, eocd], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+}
+
+function xmlEsc(v) {
+  return String(v == null ? "" : v).replace(/[<>&"']/g, m => ({
+    "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;"
+  }[m]));
+}
+
+function colLetter(idx) {
+  let s = "";
+  let n = idx + 1;
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function buildXlsxBlob(rows) {
+  const widths = [24, 14, 17, 17, 11, 14, 24, 15, 16, 13, 13, 22, 16];
+  const colsXml = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+
+  const sheetRowsXml = rows.map((row, rIdx) => {
+    const rNum = rIdx + 1;
+    const isHdr = rIdx === 0;
+    const cells = row.map((val, cIdx) => {
+      const ref = colLetter(cIdx) + rNum;
+      const style = isHdr ? 1 : (rIdx % 2 === 0 ? 3 : 2);
+      if (!isHdr && typeof val === "number" && !isNaN(val)) {
+        return `<c r="${ref}" s="${style}"><v>${val}</v></c>`;
+      }
+      return `<c r="${ref}" t="inlineStr" s="${style}"><is><t>${xmlEsc(val)}</t></is></c>`;
+    }).join("");
+    return `<row r="${rNum}"${isHdr ? ' ht="26" customHeight="1"' : ' ht="21" customHeight="1"'}>${cells}</row>`;
+  }).join("");
+
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <cols>${colsXml}</cols>
+  <sheetData>${sheetRowsXml}</sheetData>
+</worksheet>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="2">
+    <font><sz val="11"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="4">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="thin"><color rgb="FFCBD5E1"/></top>
+      <bottom style="thin"><color rgb="FFCBD5E1"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="4">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="دفتر الديون" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const ctXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  return makeZip([
+    { name: "[Content_Types].xml", data: ctXml },
+    { name: "_rels/.rels", data: rootRelsXml },
+    { name: "xl/workbook.xml", data: workbookXml },
+    { name: "xl/_rels/workbook.xml.rels", data: wbRelsXml },
+    { name: "xl/styles.xml", data: stylesXml },
+    { name: "xl/worksheets/sheet1.xml", data: sheetXml }
+  ]);
+}
+
+function exportExcelXlsx(kind) {
+  const header = [
+    "اسم الزبون", "المبلغ", "رقم الجوال 1", "رقم الجوال 2",
+    "النوع", "التاريخ", "ملاحظة", "الحد المسموح",
+    "الحالة", "واتساب 1", "واتساب 2", "رمز الرابط", "تاريخ الاستحقاق"
+  ];
+  const rows = [header];
+  state.customers.forEach(c => {
+    const s = customerStats(c);
+    const stTxt = s.limitReached ? "وصل للحد" : s.overdue ? "متأخر" : "سليم";
+    const w1 = c.wa1 === "yes" ? "نعم" : c.wa1 === "no" ? "لا" : "";
+    const w2 = c.wa2 === "yes" ? "نعم" : c.wa2 === "no" ? "لا" : "";
+    if (!c.tx.length) {
+      rows.push([c.name, 0, c.phone || "", c.phone2 || "", "", "", "", c.limit || 0, stTxt, w1, w2, c.shareToken || "", ""]);
+    } else {
+      c.tx.forEach(t => {
+        rows.push([
+          c.name, t.amount, c.phone || "", c.phone2 || "",
+          t.type === "debt" ? "دين" : "دفعة", t.date || "", t.note || "",
+          c.limit || 0, stTxt, w1, w2, c.shareToken || "", t.due || ""
+        ]);
+      });
+    }
+  });
+
+  const blob = buildXlsxBlob(rows);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (kind === "backup" ? "نسخة_احتياطية_الديون_" : "تقرير_الديون_المرتب_") + todayStr() + ".xlsx";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+
+  state.settings.lastBackupAt = Date.now();
+  saveState();
+  if (currentPage === "settings") renderSettingsPage();
+  showToast("✅ تم تصدير ملف Excel (.xlsx) مرتب بنجاح");
+}
+
+async function readZipEntries(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Not a valid zip");
+  const total = dv.getUint16(eocd + 10, true);
+  let pos = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const map = {};
+
+  for (let i = 0; i < total; i++) {
+    const compMethod = dv.getUint16(pos + 10, true);
+    const compSize = dv.getUint32(pos + 20, true);
+    const nameLen = dv.getUint16(pos + 28, true);
+    const extraLen = dv.getUint16(pos + 30, true);
+    const commentLen = dv.getUint16(pos + 32, true);
+    const localOff = dv.getUint32(pos + 42, true);
+    const name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
+
+    if (compMethod === 0) {
+      map[name] = dec.decode(rawSlice);
+    } else if (compMethod === 8 && typeof DecompressionStream !== "undefined") {
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([rawSlice]).stream().pipeThrough(ds);
+      map[name] = await new Response(stream).text();
+    }
+  }
+  return map;
+}
+
+function parseXlsxRows(zipMap) {
+  const parser = new DOMParser();
+  const shared = [];
+  if (zipMap["xl/sharedStrings.xml"]) {
+    const sdoc = parser.parseFromString(zipMap["xl/sharedStrings.xml"], "application/xml");
+    sdoc.querySelectorAll("si").forEach(si => {
+      shared.push(Array.from(si.querySelectorAll("t")).map(t => t.textContent).join(""));
+    });
+  }
+  const sheetKey = Object.keys(zipMap).find(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k));
+  if (!sheetKey) throw new Error("No worksheet");
+  const doc = parser.parseFromString(zipMap[sheetKey], "application/xml");
+  const out = [];
+  doc.querySelectorAll("sheetData > row").forEach(r => {
+    const rowArr = [];
+    r.querySelectorAll("c").forEach(c => {
+      const ref = c.getAttribute("r") || "";
+      const letters = ref.replace(/\d+/g, "");
+      let idx = 0;
+      for (let i = 0; i < letters.length; i++) idx = idx * 26 + (letters.charCodeAt(i) - 64);
+      idx = Math.max(0, idx - 1);
+      const t = c.getAttribute("t");
+      let val = "";
+      if (t === "s") val = shared[parseInt(c.querySelector("v")?.textContent || "0", 10)] || "";
+      else if (t === "inlineStr") val = Array.from(c.querySelectorAll("t")).map(n => n.textContent).join("");
+      else val = c.querySelector("v")?.textContent || "";
+      rowArr[idx] = val;
+    });
+    if (rowArr.some(x => x != null && String(x).trim() !== "")) out.push(rowArr);
+  });
+  return out;
+}
+
+function parseCsvRows(text) {
+  text = text.replace(/^\uFEFF/, "");
+  return text.split(/\r?\n/).filter(l => l.trim()).map(line => {
+    const cells = []; let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { cells.push(cur); cur = ""; }
+        else cur += ch;
+      }
+    }
+    cells.push(cur);
+    return cells;
+  });
+}
+
+function rowsToCustomers(rows) {
+  if (rows.length < 2) return [];
+  const hdr = rows[0].map(h => String(h || "").trim());
+  const isLegacy8 = hdr.length <= 8 && (hdr[2] === "رقم_الجوال" || hdr[3] === "النوع");
+  const map = new Map();
+
+  rows.slice(1).forEach(r => {
+    const name = String(r[0] || "").trim();
+    if (!name) return;
+
+    let amount, phone1, phone2, typeTxt, date, due, note, limit, wa1, wa2, token;
+    if (isLegacy8) {
+      amount = parseFloat(r[1]);
+      phone1 = String(r[2] || "").trim();
+      phone2 = "";
+      typeTxt = String(r[3] || "").trim();
+      date = String(r[4] || "").trim() || todayStr();
+      due = String(r[5] || "").trim();
+      note = String(r[6] || "").trim();
+      limit = parseFloat(r[7]) || 0;
+      wa1 = ""; wa2 = ""; token = "";
+    } else {
+      amount = parseFloat(r[1]);
+      phone1 = String(r[2] || "").trim();
+      phone2 = String(r[3] || "").trim();
+      typeTxt = String(r[4] || "").trim();
+      date = String(r[5] || "").trim() || todayStr();
+      note = String(r[6] || "").trim();
+      limit = parseFloat(r[7]) || 0;
+      wa1 = r[9] === "نعم" ? "yes" : r[9] === "لا" ? "no" : "";
+      wa2 = r[10] === "نعم" ? "yes" : r[10] === "لا" ? "no" : "";
+      token = String(r[11] || "").trim();
+      due = String(r[12] || "").trim();
+    }
+
+    const key = normAr(name) + "|" + normalizeDigits(phone1);
+    if (!map.has(key)) {
+      map.set(key, ensureCustomerSchema({
+        name, phone: phone1, phone2, limit, wa1, wa2,
+        shareToken: token || generateShareToken(),
+        tx: []
+      }));
+    }
+    const cust = map.get(key);
+    if (!isNaN(amount) && amount > 0 && typeTxt) {
+      cust.tx.push({
+        id: uid("t"),
+        type: typeTxt === "دفعة" ? "pay" : "debt",
+        amount,
+        note,
+        date,
+        time: "",
+        due,
+        ts: Date.parse(date) || Date.now()
+      });
+    }
+  });
+  return Array.from(map.values());
+}
+
+async function handleExcelImport(e) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    let rows = [];
+    if (file.name.toLowerCase().endsWith(".csv")) {
+      rows = parseCsvRows(await file.text());
+    } else {
+      const zip = await readZipEntries(await file.arrayBuffer());
+      rows = parseXlsxRows(zip);
+    }
+    const list = rowsToCustomers(rows);
+    if (!list.length) throw new Error("Empty");
+    uiDialog({
+      title: "استعادة من ملف Excel",
+      msg: `تم العثور على ${list.length} زبون في الملف. هل تريد استبدال البيانات الحالية؟`,
+      okText: "نعم، استعادة",
+      cancelText: "إلغاء",
+      onOk: () => {
+        state.customers = list;
+        state.syncQueue.upserts = {};
+        list.forEach(c => { if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now(); });
+        saveState();
+        renderAll();
+        showToast(`✅ تمت استعادة ${list.length} زبون بنجاح`);
+        flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+      }
+    });
+  } catch (err) {
+    showToast("⚠️ تعذر قراءة الملف. تأكد أنه ملف Excel (.xlsx) أو CSV صالح");
+  }
+}
+
+/* ==================== Customer Public Portal (?c=<token>&db=<b64> & Preview) ==================== */
+function openPortalPreview(custId) {
+  const c = state.customers.find(x => x.id === custId);
+  if (!c) return;
+  closeModal("detailModal");
+  portalMode = "preview";
+  portalToken = c.shareToken;
+  portalDbUrl = getCleanRtdbUrl();
+  portalFilter = "all";
+  portalPayload = buildPortalPayload(c);
+  document.body.classList.add("portal-active");
+  $("portalView").hidden = false;
+  renderPortalView();
+}
+
+function exitPortalPreview() {
+  portalMode = null;
+  portalPayload = null;
+  document.body.classList.remove("portal-active");
+  $("portalView").hidden = true;
+  renderAll();
+}
+
+async function loadPublicPortal(token, dbFromUrl = "") {
+  portalMode = "public";
+  portalToken = token;
+  const resolvedDb = sanitizeRtdbUrl(dbFromUrl) || getCleanRtdbUrl();
+  portalDbUrl = resolvedDb;
+  portalFilter = "all";
+  document.body.classList.add("portal-active");
+  $("portalView").hidden = false;
+  $("portalView").innerHTML = `<div class="card" style="text-align:center; padding:32px;">⏳ جاري تحميل كشف حسابك...</div>`;
+
+  // 1) Fetch live data from Firebase RTDB (works on any customer device!)
+  if (resolvedDb) {
+    try {
+      const res = await fetch(`${resolvedDb}/portals/${encodeURIComponent(token)}.json`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.customerName) {
+          portalPayload = data;
+          renderPortalView();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2) Fallback: check local device storage (helpful when previewing locally)
+  const localMatch = state.customers.find(c => c.shareToken === token && c.shareEnabled);
+  if (localMatch) {
+    portalPayload = buildPortalPayload(localMatch);
+    renderPortalView();
+    return;
+  }
+
+  $("portalView").innerHTML = `
+    <div class="card" style="text-align:center; padding:30px;">
+      <div style="font-size:2.4rem; margin-bottom:8px;">🔒</div>
+      <h3 style="color:var(--primary-dark); margin-bottom:6px;">الرابط غير متاح أو موقوف</h3>
+      <p class="mu">تأكد من توفر الإنترنت، وأن التاجر قام بمزامنة الحساب وتفعيل رابطك الشخصي.</p>
+      ${resolvedDb ? `<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="loadPublicPortal(portalToken, portalDbUrl)">🔄 إعادة المحاولة</button>` : ""}
+    </div>
+  `;
+}
+
+function renderPortalView() {
+  const p = portalPayload;
+  if (!p) return;
+  const cur = p.cur || "₪";
+  const ratio = p.limit > 0 ? Math.min(100, Math.round((p.balance / p.limit) * 100)) : 0;
+  const barCls = p.limit > 0 && p.balance >= p.limit ? "n" : ratio >= 80 ? "w" : "";
+  const txs = (p.tx || []).filter(t => portalFilter === "all" ? true : t.type === portalFilter);
+
+  const previewBanner = portalMode === "preview" ? `
+    <div class="preview-banner">
+      <span>👁️ أنت الآن في وضع «معاينة صفحة الزبون» (للقراءة فقط)</span>
+      <button class="btn btn-primary btn-sm" onclick="exitPortalPreview()">↩️ العودة لوضع التاجر</button>
+    </div>` : "";
+
+  $("portalView").innerHTML = `
+    ${previewBanner}
+    <div class="portal-hero">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <b>📒 ${esc(p.shopName)}</b>
+        <span class="offline-badge">🔄 يتحدث تلقائياً</span>
+      </div>
+      <div style="margin-top:8px; font-size:0.92rem; opacity:0.92;">حساب الزبون: <b>${esc(p.customerName)}</b></div>
+      <div class="portal-balance">${fmt(p.balance, cur)}</div>
+      <div style="font-size:0.75rem; opacity:0.85;">آخر تحديث: ${new Date(p.updatedAt || Date.now()).toLocaleString("en-GB")}</div>
+      ${p.limit > 0 ? `
+        <div style="margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:3px;">
+            <span>الحد المسموح: ${fmt(p.limit, cur)}</span>
+            <b>${ratio}%</b>
+          </div>
+          <div class="bar ${barCls}" style="background:rgba(255,255,255,0.25);"><i style="width:${ratio}%"></i></div>
+        </div>` : ""}
+    </div>
+
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div class="stat-tile red"><span>إجمالي المشتريات</span><b>${fmt(p.totalDebt, cur)}</b></div>
+      <div class="stat-tile green"><span>إجمالي الدفعات</span><b>${fmt(p.totalPaid, cur)}</b></div>
+      <div class="stat-tile teal"><span>عدد الحركات</span><b>${(p.tx || []).length}</b></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>📜 سجل المشتريات والدفعات</span>
+        <div class="row" style="width:auto; flex-wrap:wrap;">
+          ${portalMode === "public" ? `<button class="btn btn-ghost btn-xs" onclick="loadPublicPortal(portalToken, portalDbUrl)">🔄 تحديث الآن</button>` : ""}
+          <button class="btn btn-outline btn-xs" onclick="printPortalStatement()">🖨️ طباعة / PDF</button>
+          <button class="btn btn-outline btn-xs" onclick="downloadStatementPng(portalPayload)">🖼️ حفظ صورة</button>
+        </div>
+      </div>
+      <div class="pills" style="margin-bottom:10px;">
+        <button class="pill ${portalFilter === "all" ? "on" : ""}" onclick="portalFilter='all'; renderPortalView()">الكل</button>
+        <button class="pill ${portalFilter === "debt" ? "on" : ""}" onclick="portalFilter='debt'; renderPortalView()">مشتريات وديون</button>
+        <button class="pill ${portalFilter === "pay" ? "on" : ""}" onclick="portalFilter='pay'; renderPortalView()">دفعات</button>
+      </div>
+      ${txs.length ? txs.map(t => `
+        <div class="log-item">
+          <div>
+            <b class="${t.type === "debt" ? "neg" : "pos"}">${t.type === "debt" ? "شراء / دين" : "دفعة سداد"}</b>
+            <div class="mu" style="font-size:0.78rem;">📅 ${esc(t.date)} ${t.time ? "• 🕒 " + esc(t.time) : ""}</div>
+            ${t.note ? `<div style="font-size:0.84rem;">${esc(t.note)}</div>` : ""}
+          </div>
+          <b class="${t.type === "debt" ? "neg" : "pos"}">${t.type === "debt" ? "+" : "-"}${fmt(t.amount, cur)}</b>
+        </div>
+      `).join("") : `<p class="mu" style="text-align:center; padding:16px;">لا توجد حركات في هذا التصنيف.</p>`}
+    </div>
+  `;
+}
+
+/* ==================== App Bootstrap ==================== */
+(function init() {
+  loadState();
+  const params = new URLSearchParams(location.search);
+  const token = params.get("c");
+  if (token) {
+    const dbParam = params.get("db");
+    const decodedDb = dbParam ? decodeBase64Url(dbParam) : "";
+    loadPublicPortal(token, decodedDb);
+    return;
+  }
+  if (state.settings.pin) {
+    $("lockScreen").hidden = false;
+    setTimeout(() => $("pinInput").focus(), 50);
+  } else {
+    renderAll();
+  }
+  updateSyncBadge();
+  flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+})();
+</script>
+</body>
+</html>
