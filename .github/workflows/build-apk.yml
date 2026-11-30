@@ -983,7 +983,7 @@ jobs:
                           byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
                           String safeName = (filename == null || filename.trim().isEmpty())
                               ? ("file_" + System.currentTimeMillis())
-                              : filename.replaceAll("[\\/:*?"<>|]", "_");
+                              : filename.replaceAll("[\\\\/:*?\"<>|]", "_");
                           String safeMime = (mimeType == null || mimeType.trim().isEmpty())
                               ? "application/octet-stream"
                               : mimeType;
