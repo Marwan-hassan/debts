@@ -145,6 +145,21 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="https" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="tel" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="sms" />
+                  </intent>
+              </queries>
+
               <application
                   android:allowBackup="true"
                   android:icon="@mipmap/ic_launcher"
@@ -641,6 +656,7 @@ jobs:
           import android.content.ContentValues;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.pm.PackageInfo;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.net.Uri;
@@ -1033,6 +1049,30 @@ jobs:
                           }
                       });
                   }
+
+                  @JavascriptInterface
+                  @SuppressWarnings("deprecation")
+                  public long getAppVersionCode() {
+                      try {
+                          PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                              return pi.getLongVersionCode();
+                          }
+                          return pi.versionCode;
+                      } catch (Exception e) {
+                          return 1L;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public String getAppVersionName() {
+                      try {
+                          PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                          return pi.versionName != null ? pi.versionName : "1.0.1";
+                      } catch (Exception e) {
+                          return "1.0.1";
+                      }
+                  }
               }
           }
           EOF
@@ -1091,10 +1131,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest"
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          NOTES="أحدث نسخة من تطبيق دفتر الديون الذكي (v1.0.${RUN_NUM}) — يعمل بدون إنترنت 100% مع المزامنة التلقائية عبر Firebase. (BUILD_CODE:${RUN_NUM})"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" daftar-alduyun.apk --clobber
+            gh release edit "$TAG" --title "دفتر الديون الذكي (v1.0.${RUN_NUM})" --notes "$NOTES"
           else
             gh release create "$TAG" daftar-alduyun.apk \
-              --title "دفتر الديون الذكي (APK)" \
-              --notes "أحدث نسخة من تطبيق دفتر الديون الذكي — يعمل بدون إنترنت 100% مع المزامنة التلقائية عبر Firebase."
+              --title "دفتر الديون الذكي (v1.0.${RUN_NUM})" \
+              --notes "$NOTES"
           fi
