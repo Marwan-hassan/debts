@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -44,14 +44,28 @@
 
     html, body {
       min-height: 100%;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
       background: var(--bg);
       color: var(--text);
       line-height: 1.55;
+      touch-action: pan-y;
+      overscroll-behavior-x: none;
       -webkit-tap-highlight-color: transparent;
     }
 
     body {
       padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body.modal-open {
+      overflow: hidden !important;
+      position: fixed;
+      left: 0;
+      right: 0;
+      width: 100%;
+      touch-action: none;
     }
 
     body.privacy-blur > *:not(#lockScreen):not(#toast) {
@@ -275,18 +289,23 @@
     }
 
     .btn {
-      padding: 10px 14px;
+      padding: 10px 10px;
       border: 0;
       border-radius: 10px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       transition: transform 0.12s, filter 0.12s;
-      white-space: nowrap;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.3;
+      max-width: 100%;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .btn:active { transform: scale(0.97); }
@@ -405,9 +424,10 @@
 
     .tools-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       margin-bottom: 12px;
+      width: 100%;
     }
 
     @media (max-width: 460px) {
@@ -560,9 +580,12 @@
 
     .phone-row select {
       width: auto;
-      min-width: 148px;
+      min-width: 112px;
+      max-width: 46%;
       flex: none;
       font-weight: 700;
+      padding-inline: 8px;
+      font-size: 0.84rem;
     }
 
     .wa-box {
@@ -660,14 +683,27 @@
 
     .grid-2 {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
+      width: 100%;
     }
 
     .grid-3 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .grid-2 > *, .grid-3 > *, .grid-4 > *, .tools-grid > *, .row > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    @media (max-width: 480px) {
+      .bulk-card .grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
 
     .stat-tile {
@@ -746,8 +782,11 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 14px;
+      padding: 10px;
       z-index: 120;
+      overflow: hidden;
+      overscroll-behavior: contain;
+      touch-action: none;
     }
 
     .modal-backdrop.open { display: flex; }
@@ -756,11 +795,26 @@
       background: #fff;
       border-radius: 16px;
       width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
+      max-width: min(520px, calc(100vw - 20px));
+      max-height: 88vh;
+      max-height: 88dvh;
       overflow-y: auto;
-      padding: 16px;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px;
       box-shadow: 0 18px 45px rgba(15, 23, 42, 0.28);
+    }
+
+    .modal *, .card * {
+      max-width: 100%;
+    }
+
+    .log-item > div:first-child {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
     }
 
     .modal-header {
@@ -978,11 +1032,12 @@
     /* Reports & Offline Bar Chart */
     .grid-4 {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
+      width: 100%;
     }
     @media (min-width: 560px) {
-      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+      .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
     .stat-tile.amber {
       background: var(--warning-bg);
@@ -1528,7 +1583,7 @@
       </select>
     </div>
 
-    <div id="custToolsRow" class="tools-grid" style="grid-template-columns:1fr 1fr;">
+    <div id="custToolsRow" class="tools-grid">
       <button class="btn btn-primary" onclick="openCustomerFormModal(null)">➕ زبون جديد</button>
       <button class="btn btn-ghost" onclick="openTop5Modal()">📊 نظرة سريعة</button>
       <button class="btn btn-outline" onclick="openBulkReminderModal()">📣 تذكير جماعي</button>
@@ -2287,6 +2342,7 @@ let portalFilter = "all";
 let portalPayload = null;
 let portalToken = null;
 let portalDbUrl = "";
+let portalShopId = "";
 
 function $(id) { return document.getElementById(id); }
 
@@ -2344,8 +2400,50 @@ function showToast(msg) {
   t._tm = setTimeout(() => { t.style.display = "none"; }, 2600);
 }
 
-function openModal(id) { $(id).classList.add("open"); }
-function closeModal(id) { $(id).classList.remove("open"); }
+let modalStack = [];
+let pageHistory = ["customers"];
+let savedScrollY = 0;
+
+function lockBodyScroll() {
+  if (document.body.classList.contains("modal-open")) return;
+  savedScrollY = window.scrollY || window.pageYOffset || 0;
+  document.body.style.top = `-${savedScrollY}px`;
+  document.body.classList.add("modal-open");
+}
+
+function unlockBodyScroll() {
+  if (!document.body.classList.contains("modal-open")) return;
+  document.body.classList.remove("modal-open");
+  document.body.style.top = "";
+  window.scrollTo(0, savedScrollY);
+}
+
+function openModal(id) {
+  const el = $(id);
+  if (!el) return;
+  modalStack = modalStack.filter(x => x !== id);
+  modalStack.push(id);
+  el.style.zIndex = String(120 + modalStack.length * 4);
+  el.classList.add("open");
+  const inner = el.querySelector(".modal");
+  if (inner) { inner.scrollTop = 0; inner.scrollLeft = 0; }
+  lockBodyScroll();
+  if (!window.AndroidBridge && history.pushState) {
+    try { history.pushState({ appStep: true }, ""); } catch (_) {}
+  }
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (el) {
+    el.classList.remove("open");
+    el.style.zIndex = "";
+  }
+  modalStack = modalStack.filter(x => x !== id);
+  if (modalStack.length === 0) {
+    unlockBodyScroll();
+  }
+}
 
 function uiDialog({ title = "تنبيه", msg = "", input = false, placeholder = "", okText = "موافق", cancelText = null, onOk = null, onCancel = null }) {
   $("uiModalTitle").textContent = title;
@@ -2384,13 +2482,12 @@ function uiDialog({ title = "تنبيه", msg = "", input = false, placeholder =
 /* Close modal on backdrop click or Escape */
 document.querySelectorAll(".modal-backdrop").forEach(bd => {
   bd.addEventListener("click", e => {
-    if (e.target === bd) bd.classList.remove("open");
+    if (e.target === bd) closeModal(bd.id);
   });
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") {
-    const open = Array.from(document.querySelectorAll(".modal-backdrop.open"));
-    if (open.length) open[open.length - 1].classList.remove("open");
+  if (e.key === "Escape" && modalStack.length) {
+    closeModal(modalStack[modalStack.length - 1]);
   }
 });
 
@@ -2613,6 +2710,30 @@ function getCleanRtdbUrl() {
   return sanitizeRtdbUrl(state.settings.rtdbUrl || DEFAULT_RTDB_URL);
 }
 
+function getShopDbRoot(db) {
+  return `${db}/shops/${encodeURIComponent(getOrCreateDeviceId())}`;
+}
+
+function getDevicePortalsBase(db) {
+  return `${getShopDbRoot(db)}/portals`;
+}
+
+async function syncShopMetaToDb() {
+  const db = getCleanRtdbUrl();
+  if (!db || !navigator.onLine) return;
+  try {
+    await fetchWithTimeout(`${getShopDbRoot(db)}/info.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        deviceId: getOrCreateDeviceId(),
+        shopName: state.settings.shopName || "دفتر الديون الذكي",
+        updatedAt: Date.now()
+      })
+    }, 8000);
+  } catch (_) {}
+}
+
 function encodeBase64Url(str) {
   try {
     return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -2640,6 +2761,7 @@ function buildCustomerLink(c) {
   const db = getCleanRtdbUrl();
   const params = new URLSearchParams();
   params.set("c", c.shareToken);
+  params.set("s", getOrCreateDeviceId());
   if (db) params.set("db", encodeBase64Url(db));
   const query = "?" + params.toString();
   if (!base) return query;
@@ -2702,7 +2824,7 @@ async function syncCustomerPortal(c) {
   if (!db || !navigator.onLine) return false;
   try {
     if (!c.shareEnabled) {
-      const delRes = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(c.shareToken)}.json`, { method: "DELETE" });
+      const delRes = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, { method: "DELETE" });
       if (delRes.ok) {
         delete state.syncQueue.upserts[c.id];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2711,12 +2833,13 @@ async function syncCustomerPortal(c) {
       return false;
     }
     const payload = buildPortalPayload(c);
-    const res = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(c.shareToken)}.json`, {
+    const res = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
     if (res.ok) {
+      if (!c.lastSyncedAt) syncShopMetaToDb();
       c.lastSyncedAt = Date.now();
       delete state.syncQueue.upserts[c.id];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2736,7 +2859,7 @@ async function deletePortalTokenCloud(token, fromQueue = false) {
   }
   if (!db || !navigator.onLine) return false;
   try {
-    const res = await fetchWithTimeout(`${db}/portals/${encodeURIComponent(token)}.json`, { method: "DELETE" });
+    const res = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(token)}.json`, { method: "DELETE" });
     if (res.ok) {
       delete state.syncQueue.deletes[token];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -3037,7 +3160,16 @@ window.addEventListener("offline", () => {
 })();
 
 /* ==================== Navigation & Rendering ==================== */
-function switchPage(page) {
+function switchPage(page, fromBack = false) {
+  if (!fromBack && page !== currentPage) {
+    if (pageHistory[pageHistory.length - 1] !== page) {
+      pageHistory.push(page);
+      if (pageHistory.length > 20) pageHistory.shift();
+    }
+    if (!window.AndroidBridge && history.pushState) {
+      try { history.pushState({ appStep: true }, ""); } catch (_) {}
+    }
+  }
   currentPage = page;
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
   $("page-" + page).classList.add("active");
@@ -3538,7 +3670,7 @@ function renderDetailModal(id) {
     </div>
     <div class="grid-2" style="margin-bottom:12px;">
       <button class="btn btn-outline" onclick="openCustomerFormModal('${c.id}')">✏️ تعديل البيانات</button>
-      <button class="btn btn-outline" onclick="openStatementModal('${c.id}')">📄 كشف حساب (PDF / صورة)</button>
+      <button class="btn btn-outline" onclick="openStatementModal('${c.id}')">📄 كشف حساب</button>
     </div>
 
 
@@ -4218,7 +4350,7 @@ function buildStatementHtml(c, portalObj = null) {
 
   return `
     <div style="border:1px solid #cbd5e1; border-radius:12px; padding:14px; background:#fff;">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--primary); padding-bottom:8px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-bottom:2px solid var(--primary); padding-bottom:8px; margin-bottom:10px;">
         <div style="display:flex; align-items:center;">
           ${logoHtml}
           <div>
@@ -4237,7 +4369,7 @@ function buildStatementHtml(c, portalObj = null) {
         <b>الرصيد المستحق الحالي:</b>
         <b style="font-size:1.1rem; color:${balance > 0 ? "#dc2626" : "#16a34a"};">${fmt(balance, cur)}</b>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:0.82rem;" dir="rtl">
+      <table style="width:100%; table-layout:fixed; word-break:break-word; border-collapse:collapse; font-size:0.78rem;" dir="rtl">
         <thead>
           <tr style="background:#f8fafc;">
             <th style="text-align:right; padding:7px 6px; border-bottom:2px solid #cbd5e1;">التاريخ</th>
@@ -5242,6 +5374,7 @@ function saveGeneralSettings() {
   state.settings.tpl.limit = $("setTplLimit").value.trim() || DEFAULT_TPL.limit;
   state.settings.tpl.link = $("setTplLink").value.trim() || DEFAULT_TPL.link;
   saveState();
+  syncShopMetaToDb();
   renderAll();
   showToast("✅ تم حفظ الإعدادات ونصوص التذكير");
 }
@@ -5765,29 +5898,37 @@ function exitPortalPreview() {
   renderAll();
 }
 
-async function loadPublicPortal(token, dbFromUrl = "") {
+async function loadPublicPortal(token, dbFromUrl = "", shopFromUrl = "") {
   portalMode = "public";
   portalToken = token;
   const resolvedDb = sanitizeRtdbUrl(dbFromUrl) || getCleanRtdbUrl();
   portalDbUrl = resolvedDb;
+  portalShopId = shopFromUrl || "";
   portalFilter = "all";
   document.body.classList.add("portal-active");
   $("portalView").hidden = false;
   $("portalView").innerHTML = `<div class="card" style="text-align:center; padding:32px;">⏳ جاري تحميل كشف حسابك...</div>`;
 
-  // 1) Fetch live data from Firebase RTDB (works on any customer device!)
+  // 1) Fetch live data from Firebase RTDB (shop-isolated path first, then legacy fallback)
   if (resolvedDb) {
-    try {
-      const res = await fetch(`${resolvedDb}/portals/${encodeURIComponent(token)}.json`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.customerName) {
-          portalPayload = data;
-          renderPortalView();
-          return;
+    const candidateUrls = [];
+    if (portalShopId) {
+      candidateUrls.push(`${resolvedDb}/shops/${encodeURIComponent(portalShopId)}/portals/${encodeURIComponent(token)}.json`);
+    }
+    candidateUrls.push(`${resolvedDb}/portals/${encodeURIComponent(token)}.json`);
+    for (const u of candidateUrls) {
+      try {
+        const res = await fetch(u, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.customerName) {
+            portalPayload = data;
+            renderPortalView();
+            return;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
 
   // 2) Fallback: check local device storage (helpful when previewing locally)
@@ -5803,7 +5944,7 @@ async function loadPublicPortal(token, dbFromUrl = "") {
       <div style="font-size:2.4rem; margin-bottom:8px;">🔒</div>
       <h3 style="color:var(--primary-dark); margin-bottom:6px;">الرابط غير متاح أو موقوف</h3>
       <p class="mu">تأكد من توفر الإنترنت، وأن التاجر قام بمزامنة الحساب وتفعيل رابطك الشخصي.</p>
-      ${resolvedDb ? `<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="loadPublicPortal(portalToken, portalDbUrl)">🔄 إعادة المحاولة</button>` : ""}
+      ${resolvedDb ? `<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="loadPublicPortal(portalToken, portalDbUrl, portalShopId)">🔄 إعادة المحاولة</button>` : ""}
     </div>
   `;
 }
@@ -5854,7 +5995,7 @@ function renderPortalView() {
       <div class="card-title">
         <span>📜 سجل المشتريات والدفعات</span>
         <div class="row" style="width:auto; flex-wrap:wrap;">
-          ${portalMode === "public" ? `<button class="btn btn-ghost btn-xs" onclick="loadPublicPortal(portalToken, portalDbUrl)">🔄 تحديث الآن</button>` : ""}
+          ${portalMode === "public" ? `<button class="btn btn-ghost btn-xs" onclick="loadPublicPortal(portalToken, portalDbUrl, portalShopId)">🔄 تحديث الآن</button>` : ""}
           <button class="btn btn-outline btn-xs" onclick="printPortalStatement()">🖨️ طباعة / PDF</button>
           <button class="btn btn-outline btn-xs" onclick="downloadStatementPng(portalPayload)">🖼️ حفظ صورة</button>
         </div>
@@ -6067,7 +6208,7 @@ async function uploadEncryptedCloudBackup() {
     const enc = await encryptJsonPayload(snapshot, creds.pass);
     enc.updatedAt = Date.now();
     enc.custCount = state.customers.length;
-    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, {
+    const res = await fetchWithTimeout(`${getShopDbRoot(creds.db)}/backups/${encodeURIComponent(creds.ws)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(enc)
@@ -6090,7 +6231,7 @@ async function restoreEncryptedCloudBackup() {
   if (!creds) return;
   try {
     showToast("☁️ جاري جلب النسخة وفك التشفير...");
-    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
+    const res = await fetchWithTimeout(`${getShopDbRoot(creds.db)}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
     if (!res.ok) throw new Error("HTTP_" + res.status);
     const bundle = await res.json();
     if (!bundle || !bundle.ct) return showToast("⚠️ لا توجد نسخة سحابية محفوظة لهذا الكود");
@@ -6178,7 +6319,7 @@ async function syncMultiDeviceNow(manual = false) {
   }
   multiSyncRunning = true;
   try {
-    const url = `${db}/sync/${encodeURIComponent(ws)}.json`;
+    const url = `${getShopDbRoot(db)}/sync/${encodeURIComponent(ws)}.json`;
     const getRes = await fetchWithTimeout(url, { cache: "no-store" }, 12000);
     if (getRes.ok) {
       const remoteBundle = await getRes.json();
@@ -6564,7 +6705,7 @@ function clearProtectedDomViews() {
     const el = $(id);
     if (el) el.innerHTML = "";
   });
-  document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+  modalStack.slice().forEach(id => closeModal(id));
 }
 
 function showSubscriptionLockScreen(reason) {
@@ -6692,6 +6833,10 @@ async function redeemCodeOnline(rawCode) {
     : serverNow;
   const newExpiresAt = curExp + days * 86400000;
   const planLabel = data.planLabel || (days === 30 ? "اشتراك شهر (30 يوماً)" : days === 90 ? "اشتراك 3 شهور (90 يوماً)" : `اشتراك ${days} يوماً`);
+  const customDb = sanitizeRtdbUrl(data.customDbUrl || "");
+  if (customDb) {
+    state.settings.rtdbUrl = customDb;
+  }
 
   state.subscription = {
     deviceId: devId,
@@ -6715,6 +6860,9 @@ async function redeemCodeOnline(rawCode) {
         deviceId: devId,
         shopName: state.settings.shopName || data.clientName || "محل جديد",
         clientName: data.clientName || "",
+        clientPhone: data.clientPhone || "",
+        dbUrl: getCleanRtdbUrl(),
+        shopPath: `shops/${devId}`,
         lastCode: code,
         days,
         planLabel,
@@ -6727,6 +6875,7 @@ async function redeemCodeOnline(rawCode) {
   } catch (_) {}
 
   saveState(null, true);
+  syncShopMetaToDb();
   return { ok: true, days, planLabel, expiresAt: newExpiresAt };
 }
 
@@ -6915,9 +7064,13 @@ window.__handleAndroidBack = function() {
   if (document.body.classList.contains("sub-locked")) {
     return "exit";
   }
-  const openModals = Array.from(document.querySelectorAll(".modal-backdrop.open"));
-  if (openModals.length) {
-    openModals[openModals.length - 1].classList.remove("open");
+  if (modalStack.length > 0) {
+    closeModal(modalStack[modalStack.length - 1]);
+    return "handled";
+  }
+  const strayModals = Array.from(document.querySelectorAll(".modal-backdrop.open"));
+  if (strayModals.length) {
+    closeModal(strayModals[strayModals.length - 1].id);
     return "handled";
   }
   if (document.body.classList.contains("search-focus")) {
@@ -6928,12 +7081,28 @@ window.__handleAndroidBack = function() {
     exitPortalPreview();
     return "handled";
   }
+  if (pageHistory.length > 1) {
+    pageHistory.pop();
+    const prevPage = pageHistory[pageHistory.length - 1] || "customers";
+    switchPage(prevPage, true);
+    return "handled";
+  }
   if (currentPage !== "customers") {
-    switchPage("customers");
+    pageHistory = ["customers"];
+    switchPage("customers", true);
     return "handled";
   }
   return "exit";
 };
+
+// Mobile browser gesture back support (outside Android APK WebView)
+window.addEventListener("popstate", () => {
+  if (window.AndroidBridge || portalMode === "public") return;
+  const res = window.__handleAndroidBack();
+  if (res === "handled" && history.pushState) {
+    try { history.pushState({ appStep: true }, ""); } catch (_) {}
+  }
+});
 
 window.addEventListener("beforeunload", e => {
   if (!portalMode && getPendingSyncCount() > 0 && !window.AndroidBridge) {
@@ -6959,7 +7128,8 @@ function hideAppSplash() {
     $("appSplash").hidden = true;
     const dbParam = params.get("db");
     const decodedDb = dbParam ? decodeBase64Url(dbParam) : "";
-    loadPublicPortal(token, decodedDb);
+    const shopParam = params.get("s") || params.get("d") || "";
+    loadPublicPortal(token, decodedDb, shopParam);
     return;
   }
   setTimeout(hideAppSplash, 480);
