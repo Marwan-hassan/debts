@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -1410,6 +1409,19 @@
       margin-bottom: 12px;
     }
 
+
+    /* In-App Update Banner */
+    .update-app-banner {
+      background: var(--success-bg);
+      border: 1.5px solid var(--success-border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      color: #166534;
+      font-size: 0.83rem;
+      box-shadow: var(--shadow);
+    }
+
     .sub-warn-banner {
       background: #fef2f2;
       border: 1.5px solid #fca5a5;
@@ -1554,6 +1566,7 @@
 
   <!-- الصفحة 1: الزبائن -->
   <section id="page-customers" class="page active">
+    <div id="appUpdateBanner" class="update-app-banner" hidden></div>
     <div id="subWarningBanner" class="sub-warn-banner" hidden></div>
     <div id="backupReminderBanner" class="backup-rem-banner" hidden></div>
     <div id="botCard" class="card bot-box">
@@ -1888,8 +1901,12 @@
 
     <div class="dev-credit-box">
       <div style="font-weight:900; color:var(--primary-dark); font-size:0.9rem;">تطوير وإدارة: مروان ابوعودة</div>
+      <div id="appVersionLbl" class="mu" style="margin:3px 0 4px; font-size:0.76rem;"></div>
       <div style="margin:4px 0 8px;">للدعم الفني وتجديد الاشتراك: <b dir="ltr">+972 59-838-8216</b></div>
-      <button type="button" class="btn btn-success btn-sm" onclick="contactSellerForRenewal()">💬 تواصل عبر واتساب</button>
+      <div class="row" style="justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="checkAppUpdates(true)">🔄 فحص التحديثات</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="contactSellerForRenewal()">💬 تواصل عبر واتساب</button>
+      </div>
     </div>
   </section>
 
@@ -3388,7 +3405,7 @@ function processBot() {
 
   if (matches.length > 1) {
     pendingPickBot = { type, amount, note };
-    $("pickCustHint").textContent = `وجدنا ${matches.length} زبائن يشابهون «${nameQuery}». اختر الزبون المطلوب لتسجيل ${type === "debt" ? "دين" : "دفعة"} بقيمة ${fmt(amount)}:`;
+    $("pickCustHint").textContent = `وجدنا ${matches.length} زبائن يشابهون «${nameQuery}». اختر الزبون المطلوب لتسجيل ${type === "debt" ? "دين" : type === "discount" ? "خصم" : "دفعة"} بقيمة ${fmt(amount)}:`;
     $("pickCustList").innerHTML = matches.map(c => `
       <div class="log-item" style="cursor:pointer;" onclick="applyBotToCustomer('${c.id}')">
         <div>
@@ -3450,6 +3467,8 @@ function undoLastBot() {
   const c = state.customers.find(x => x.id === lastBotUndo.custId);
   if (c) {
     c.tx = c.tx.filter(t => t.id !== lastBotUndo.txId);
+    state.deletedTxIds[lastBotUndo.txId] = Date.now();
+    if (state.settings.txSinceBackup > 0) state.settings.txSinceBackup--;
     saveState(c.id);
     renderAll();
   }
@@ -3623,7 +3642,10 @@ function renderDetailModal(id) {
     </div>` : "";
 
   const dbConfigured = !!getCleanRtdbUrl();
-  let syncBadge = `<span class="badge b-neg">🔴 الرابط موقوف</span>`;
+  const isDeletePending = !!(c.shareToken && state.syncQueue.deletes && state.syncQueue.deletes[c.shareToken]);
+  let syncBadge = isDeletePending
+    ? `<span class="badge b-warn">⏳ موقوف (بانتظار النت لإغلاقه)</span>`
+    : `<span class="badge b-neg">🔴 الرابط موقوف</span>`;
   if (c.shareEnabled) {
     if (!dbConfigured) syncBadge = `<span class="badge b-warn">🟡 بانتظار المزامنة</span>`;
     else if (state.syncQueue.upserts[c.id]) syncBadge = `<span class="badge b-warn">🟡 بانتظار المزامنة</span>`;
@@ -3676,20 +3698,22 @@ function renderDetailModal(id) {
 
 
 
-    <div class="link-card">
+    <div class="link-card" style="${c.shareEnabled ? "" : "background:var(--danger-bg); border-color:var(--danger-border);"}">
       <div class="switch-row">
-        <b style="font-size:0.88rem; color:var(--primary-dark);">🔗 رابط صفحة الزبون الدائم</b>
+        <b style="font-size:0.88rem; color:${c.shareEnabled ? "var(--primary-dark)" : "var(--danger)"};">🔗 رابط صفحة الزبون الدائم</b>
         ${syncBadge}
       </div>
-      <div class="link-url-box">${esc(linkUrl)}</div>
-      <div class="grid-3" style="margin-bottom:6px;">
+      ${c.shareEnabled
+        ? `<div class="link-url-box">${esc(linkUrl)}</div>`
+        : `<div class="link-url-box" style="text-align:right; direction:rtl; color:#991b1b; background:#fff; border-color:var(--danger-border);">⏸️ الرابط موقوف حالياً ولن يتمكن الزبون من فتح كشف حسابه حتى تضغط «▶️ تفعيل الرابط».</div>`}
+      <div class="grid-3" style="margin-bottom:6px; ${c.shareEnabled ? "" : "opacity:0.55;"}">
         <button class="btn btn-primary btn-sm" onclick="openSendMsgModal('${c.id}','link')">📤 إرسال</button>
         <button class="btn btn-success btn-sm" onclick="openQrModal('${c.id}')">📱 رمز QR</button>
         <button class="btn btn-outline btn-sm" onclick="copyCustomerLink('${c.id}')">📋 نسخ</button>
       </div>
       <div class="grid-3">
         <button class="btn btn-ghost btn-xs" onclick="openPortalPreview('${c.id}')">👁️ معاينة كزبون</button>
-        <button class="btn btn-outline btn-xs" onclick="toggleCustomerShare('${c.id}')">${c.shareEnabled ? "⏸️ إيقاف الرابط" : "▶️ تفعيل الرابط"}</button>
+        <button class="btn ${c.shareEnabled ? "btn-danger" : "btn-success"} btn-xs" onclick="toggleCustomerShare('${c.id}')">${c.shareEnabled ? "⏸️ إيقاف الرابط" : "▶️ تفعيل الرابط"}</button>
         <button class="btn btn-outline btn-xs" onclick="regenerateCustomerToken('${c.id}')">🔄 تجديد الرابط</button>
       </div>
     </div>
@@ -3707,6 +3731,7 @@ function renderDetailModal(id) {
 function copyCustomerLink(id) {
   const c = state.customers.find(x => x.id === id);
   if (!c) return;
+  if (!c.shareEnabled) return showToast("⏸️ الرابط موقوف حالياً — فعّله أولاً لنسخه");
   const url = buildCustomerLink(c);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(() => showToast("📋 تم نسخ رابط الزبون الدائم"));
@@ -3719,10 +3744,38 @@ function toggleCustomerShare(id) {
   const c = state.customers.find(x => x.id === id);
   if (!c) return;
   c.shareEnabled = !c.shareEnabled;
-  saveState(c.id);
-  if (!c.shareEnabled) deletePortalTokenCloud(c.shareToken);
-  renderDetailModal(id);
-  showToast(c.shareEnabled ? "✅ تم تفعيل رابط الزبون" : "⏸️ تم إيقاف رابط الزبون");
+  if (c.shareEnabled) {
+    // Cancel any pending cloud delete for this token before re-uploading
+    if (c.shareToken && state.syncQueue.deletes) {
+      delete state.syncQueue.deletes[c.shareToken];
+    }
+    saveState(c.id);
+    renderDetailModal(id);
+    showToast(navigator.onLine ? "✅ تم تفعيل الرابط وجاري رفعه..." : "✅ تم تفعيل الرابط (سيُرفع فور توفر النت)");
+  } else {
+    // Cancel any pending upsert and queue guaranteed cloud deletion with auto-retry
+    if (state.syncQueue.upserts) delete state.syncQueue.upserts[c.id];
+    c.lastSyncedAt = null;
+    if (c.shareToken) {
+      state.syncQueue.deletes = state.syncQueue.deletes || {};
+      state.syncQueue.deletes[c.shareToken] = Date.now();
+    }
+    saveState(null);
+    renderDetailModal(id);
+    if (navigator.onLine && getCleanRtdbUrl()) {
+      showToast("⏸️ جاري إيقاف الرابط وحذفه من السحابة...");
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true }).then(() => {
+        if (activeCustomerId === id && $("detailModal").classList.contains("open")) {
+          renderDetailModal(id);
+        }
+        if (!state.syncQueue.deletes[c.shareToken]) {
+          showToast("🔴 تم إيقاف الرابط نهائياً عن الزبون");
+        }
+      });
+    } else {
+      showToast("⏸️ تم إيقاف الرابط محلياً — سيُوقف عن الزبون تلقائياً فور توفر النت");
+    }
+  }
 }
 
 function regenerateCustomerToken(id) {
@@ -3737,8 +3790,12 @@ function regenerateCustomerToken(id) {
       const oldTok = c.shareToken;
       c.shareToken = generateShareToken();
       c.lastSyncedAt = null;
-      deletePortalTokenCloud(oldTok);
+      if (oldTok) {
+        state.syncQueue.deletes = state.syncQueue.deletes || {};
+        state.syncQueue.deletes[oldTok] = Date.now();
+      }
       saveState(c.id);
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
       renderDetailModal(id);
       showToast("🔄 تم إنشاء رابط دائم جديد");
     }
@@ -3778,10 +3835,15 @@ function confirmDeleteCustomer(id) {
     cancelText: "إلغاء",
     onOk: (val) => {
       if (needWord && val.trim() !== "حذف") return showToast("لم يتم الحذف");
-      deletePortalTokenCloud(c.shareToken);
+      if (c.shareToken) {
+        state.syncQueue.deletes = state.syncQueue.deletes || {};
+        state.syncQueue.deletes[c.shareToken] = Date.now();
+      }
+      if (state.syncQueue.upserts) delete state.syncQueue.upserts[id];
       state.deletedCustIds[id] = Date.now();
       state.customers = state.customers.filter(x => x.id !== id);
       saveState();
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
       closeModal("detailModal");
       renderAll();
       showToast("✓ تم حذف الزبون");
@@ -4118,6 +4180,7 @@ function quickCallCustomer(id) {
 function openSendMsgModal(custId, mode) {
   const c = state.customers.find(x => x.id === custId);
   if (!c) return;
+  if (mode === "link" && !c.shareEnabled) return showToast("⏸️ رابط هذا الزبون موقوف حالياً — فعّله من ملف الزبون أولاً");
   if (!c.phone && !c.phone2) return showToast("⚠️ أضف رقم جوال للزبون أولاً من تعديل البيانات");
   const s = customerStats(c);
   if (mode === "reminder" && s.balance <= 0) return showToast("لا يوجد دين مستحق على هذا الزبون حالياً");
@@ -4430,7 +4493,7 @@ function downloadStatementPng(customPayload = null) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "#0f766e";
+  ctx.fillStyle = (customPayload && customPayload.themeColor) || state.settings.themeColor || "#0f766e";
   ctx.fillRect(0, 0, W, 110);
 
   ctx.direction = "rtl";
@@ -4581,14 +4644,15 @@ function renderTopPeriodCustomers(containerId, txs) {
   const el = $(containerId);
   const byCust = new Map();
   txs.forEach(t => {
-    if (!byCust.has(t.custId)) byCust.set(t.custId, { id: t.custId, name: t.custName, debt: 0, pay: 0, count: 0 });
+    if (!byCust.has(t.custId)) byCust.set(t.custId, { id: t.custId, name: t.custName, debt: 0, pay: 0, disc: 0, count: 0 });
     const row = byCust.get(t.custId);
     if (t.type === "debt") row.debt += t.amount;
+    else if (t.type === "discount") row.disc += t.amount;
     else row.pay += t.amount;
     row.count++;
   });
   const top = Array.from(byCust.values())
-    .sort((a, b) => (b.debt + b.pay) - (a.debt + a.pay))
+    .sort((a, b) => (b.debt + b.pay + b.disc) - (a.debt + a.pay + a.disc))
     .slice(0, 5);
 
   if (!top.length) {
@@ -4596,15 +4660,18 @@ function renderTopPeriodCustomers(containerId, txs) {
     return;
   }
 
-  el.innerHTML = top.map((r, i) => `
+  el.innerHTML = top.map((r, i) => {
+    const net = Math.round((r.debt - r.pay - r.disc) * 100) / 100;
+    return `
     <div class="log-item" style="cursor:pointer;" onclick="openDetailModal('${r.id}')">
       <div>
         <b>${i + 1}. ${esc(r.name)}</b>
-        <div class="mu" style="font-size:0.76rem;">${r.count} حركة • ديون: <span class="neg">${fmt(r.debt)}</span> • دفعات: <span class="pos">${fmt(r.pay)}</span></div>
+        <div class="mu" style="font-size:0.76rem;">${r.count} حركة • ديون: <span class="neg">${fmt(r.debt)}</span> • دفعات: <span class="pos">${fmt(r.pay)}</span>${r.disc > 0 ? ` • خصم: <span class="disc-txt">${fmt(r.disc)}</span>` : ""}</div>
       </div>
-      <b class="${(r.debt - r.pay) >= 0 ? "neg" : "pos"}">${fmt(r.debt - r.pay)}</b>
+      <b class="${net >= 0 ? "neg" : "pos"}">${fmt(net)}</b>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function getWeeklyRange() {
@@ -4630,12 +4697,13 @@ function renderWeeklyReport() {
   const txs = collectAllTxInRange(start, end);
   const debtSum = txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
   const paySum = txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
-  const rate = debtSum > 0 ? Math.min(999, Math.round((paySum / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
+  const discSum = txs.filter(t => t.type === "discount").reduce((a, t) => a + t.amount, 0);
+  const rate = debtSum > 0 ? Math.min(999, Math.round(((paySum + discSum) / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
 
-  $("weeklyDateRangeLbl").textContent = `الفترة: ${start} إلى ${end} (${txs.length} حركة)`;
+  $("weeklyDateRangeLbl").textContent = `الفترة: ${start} إلى ${end} (${txs.length} حركة${discSum > 0 ? " • خصومات: " + fmt(discSum) : ""})`;
   $("wkDebtSum").textContent = fmt(debtSum);
   $("wkPaySum").textContent = fmt(paySum);
-  $("wkNetSum").textContent = fmt(debtSum - paySum);
+  $("wkNetSum").textContent = fmt(debtSum - paySum - discSum);
   $("wkRateSum").textContent = rate + "%";
 
   const dayNames = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
@@ -4668,13 +4736,14 @@ function renderMonthlyReport() {
   const txs = collectAllTxInRange(start, end);
   const debtSum = txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
   const paySum = txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
-  const rate = debtSum > 0 ? Math.min(999, Math.round((paySum / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
+  const discSum = txs.filter(t => t.type === "discount").reduce((a, t) => a + t.amount, 0);
+  const rate = debtSum > 0 ? Math.min(999, Math.round(((paySum + discSum) / debtSum) * 100)) : (paySum > 0 ? 100 : 0);
   const activeCusts = new Set(txs.map(t => t.custId)).size;
 
-  $("monthlyMetaLbl").textContent = `شهر ${ym} • ${txs.length} حركة لـ ${activeCusts} زبون نشط`;
+  $("monthlyMetaLbl").textContent = `شهر ${ym} • ${txs.length} حركة لـ ${activeCusts} زبون نشط${discSum > 0 ? " • خصومات: " + fmt(discSum) : ""}`;
   $("moDebtSum").textContent = fmt(debtSum);
   $("moPaySum").textContent = fmt(paySum);
-  $("moNetSum").textContent = fmt(debtSum - paySum);
+  $("moNetSum").textContent = fmt(debtSum - paySum - discSum);
   $("moRateSum").textContent = rate + "%";
 
   // 5 weekly buckets across the month (days 1-7, 8-14, 15-21, 22-28, 29-31)
@@ -4742,9 +4811,10 @@ function renderDailyLog() {
 
   const debtSum = dayTxs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0);
   const paySum = dayTxs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0);
+  const discSum = dayTxs.filter(t => t.type === "discount").reduce((a, t) => a + t.amount, 0);
   $("dailyDebtSum").textContent = fmt(debtSum);
   $("dailyPaySum").textContent = fmt(paySum);
-  $("dailyNetSum").textContent = fmt(debtSum - paySum);
+  $("dailyNetSum").textContent = fmt(debtSum - paySum - discSum);
 
   const list = $("dailyLogList");
   if (!dayTxs.length) {
@@ -4779,7 +4849,7 @@ function copyDailySummary() {
   lines.push("----------------");
   state.customers.forEach(c => {
     c.tx.filter(t => t.date === target).forEach(t => {
-      lines.push(`${t.type === "debt" ? "🔴 دين" : "🟢 دفعة"} | ${c.name} | ${fmt(t.amount)} ${t.note ? "(" + t.note + ")" : ""}`);
+      lines.push(`${t.type === "debt" ? "🔴 دين" : t.type === "discount" ? "🎁 خصم" : "🟢 دفعة"} | ${c.name} | ${fmt(t.amount)} ${t.note ? "(" + t.note + ")" : ""}`);
     });
   });
   const text = lines.join("\n");
@@ -5096,6 +5166,7 @@ function drawQrOnCanvas(canvas, text, targetSize = 260) {
 function openQrModal(custId) {
   const c = state.customers.find(x => x.id === custId);
   if (!c) return;
+  if (!c.shareEnabled) return showToast("⏸️ الرابط موقوف حالياً — فعّله أولاً لعرض رمز QR");
   qrCustomerId = custId;
   const url = buildCustomerLink(c);
   $("qrModalTitle").textContent = "📱 رمز QR — " + c.name;
@@ -5131,7 +5202,7 @@ function buildQrCardCanvas(c) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "#0f766e";
+  ctx.fillStyle = state.settings.themeColor || "#0f766e";
   ctx.fillRect(0, 0, W, 118);
 
   ctx.direction = "rtl";
@@ -5365,6 +5436,7 @@ function renderSettingsPage() {
   updateCloudMetaUI();
   updateBiometricUI();
   renderSettingsSubCard();
+  updateVersionLabelUI();
   updateSyncBadge();
 }
 
@@ -5459,9 +5531,15 @@ function resetAllData() {
     cancelText: "إلغاء",
     onOk: (val) => {
       if (val.trim() !== "مسح") return showToast("لم يتم المسح");
+      const nowTs = Date.now();
+      state.customers.forEach(c => {
+        state.deletedCustIds[c.id] = nowTs;
+        if (c.shareToken) state.syncQueue.deletes[c.shareToken] = nowTs;
+      });
       state.customers = [];
-      state.syncQueue = { upserts: {}, deletes: {} };
+      state.syncQueue.upserts = {};
       saveState();
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
       renderAll();
       showToast("✓ تم مسح جميع البيانات");
     }
@@ -5794,23 +5872,23 @@ function rowsToCustomers(rows) {
 
     let amount, phone1, phone2, typeTxt, date, due, note, limit, wa1, wa2, token;
     if (isLegacy8) {
-      amount = parseFloat(r[1]);
+      amount = parseFloat(String(r[1] || "").replace(/,/g, ""));
       phone1 = String(r[2] || "").trim();
       phone2 = "";
       typeTxt = String(r[3] || "").trim();
       date = String(r[4] || "").trim() || todayStr();
       due = String(r[5] || "").trim();
       note = String(r[6] || "").trim();
-      limit = parseFloat(r[7]) || 0;
+      limit = parseFloat(String(r[7] || "").replace(/,/g, "")) || 0;
       wa1 = ""; wa2 = ""; token = "";
     } else {
-      amount = parseFloat(r[1]);
+      amount = parseFloat(String(r[1] || "").replace(/,/g, ""));
       phone1 = String(r[2] || "").trim();
       phone2 = String(r[3] || "").trim();
       typeTxt = String(r[4] || "").trim();
       date = String(r[5] || "").trim() || todayStr();
       note = String(r[6] || "").trim();
-      limit = parseFloat(r[7]) || 0;
+      limit = parseFloat(String(r[7] || "").replace(/,/g, "")) || 0;
       wa1 = r[9] === "نعم" ? "yes" : r[9] === "لا" ? "no" : "";
       wa2 = r[10] === "نعم" ? "yes" : r[10] === "لا" ? "no" : "";
       token = String(r[11] || "").trim();
@@ -5880,6 +5958,7 @@ async function handleExcelImport(e) {
 function openPortalPreview(custId) {
   const c = state.customers.find(x => x.id === custId);
   if (!c) return;
+  if (!c.shareEnabled) return showToast("⏸️ الرابط موقوف حالياً — لن يظهر للزبون حتى تفعّله");
   closeModal("detailModal");
   portalMode = "preview";
   portalToken = c.shareToken;
@@ -5910,13 +5989,14 @@ async function loadPublicPortal(token, dbFromUrl = "", shopFromUrl = "") {
   $("portalView").hidden = false;
   $("portalView").innerHTML = `<div class="card" style="text-align:center; padding:32px;">⏳ جاري تحميل كشف حسابك...</div>`;
 
-  // 1) Fetch live data from Firebase RTDB (shop-isolated path first, then legacy fallback)
+  // 1) Fetch live data from Firebase RTDB (strict shop-isolated path when shopId is present)
   if (resolvedDb) {
     const candidateUrls = [];
     if (portalShopId) {
       candidateUrls.push(`${resolvedDb}/shops/${encodeURIComponent(portalShopId)}/portals/${encodeURIComponent(token)}.json`);
+    } else {
+      candidateUrls.push(`${resolvedDb}/portals/${encodeURIComponent(token)}.json`);
     }
-    candidateUrls.push(`${resolvedDb}/portals/${encodeURIComponent(token)}.json`);
     for (const u of candidateUrls) {
       try {
         const res = await fetch(u, { cache: "no-store" });
@@ -6005,6 +6085,7 @@ function renderPortalView() {
         <button class="pill ${portalFilter === "all" ? "on" : ""}" onclick="portalFilter='all'; renderPortalView()">الكل</button>
         <button class="pill ${portalFilter === "debt" ? "on" : ""}" onclick="portalFilter='debt'; renderPortalView()">مشتريات وديون</button>
         <button class="pill ${portalFilter === "pay" ? "on" : ""}" onclick="portalFilter='pay'; renderPortalView()">دفعات</button>
+        ${(p.totalDiscount > 0) ? `<button class="pill ${portalFilter === "discount" ? "on" : ""}" onclick="portalFilter='discount'; renderPortalView()">خصومات (${fmt(p.totalDiscount, cur)})</button>` : ""}
       </div>
       ${txs.length ? txs.map(t => {
         const tm = txTypeMeta(t.type);
@@ -6209,7 +6290,7 @@ async function uploadEncryptedCloudBackup() {
     const enc = await encryptJsonPayload(snapshot, creds.pass);
     enc.updatedAt = Date.now();
     enc.custCount = state.customers.length;
-    const res = await fetchWithTimeout(`${getShopDbRoot(creds.db)}/backups/${encodeURIComponent(creds.ws)}.json`, {
+    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(enc)
@@ -6232,7 +6313,7 @@ async function restoreEncryptedCloudBackup() {
   if (!creds) return;
   try {
     showToast("☁️ جاري جلب النسخة وفك التشفير...");
-    const res = await fetchWithTimeout(`${getShopDbRoot(creds.db)}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
+    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
     if (!res.ok) throw new Error("HTTP_" + res.status);
     const bundle = await res.json();
     if (!bundle || !bundle.ct) return showToast("⚠️ لا توجد نسخة سحابية محفوظة لهذا الكود");
@@ -6252,13 +6333,20 @@ async function restoreEncryptedCloudBackup() {
       onOk: () => {
         state.customers = custs;
         if (data.settings) {
+          const keepRtdb = state.settings.rtdbUrl;
+          const keepSite = state.settings.siteBaseUrl;
           state.settings = Object.assign({}, state.settings, data.settings);
+          state.settings.rtdbUrl = keepRtdb || DEFAULT_RTDB_URL;
+          state.settings.siteBaseUrl = keepSite || DEFAULT_SITE_BASE_URL;
           state.settings.tpl = Object.assign({}, DEFAULT_TPL, data.settings.tpl || {});
         }
         state.deletedCustIds = data.deletedCustIds || {};
         state.deletedTxIds = data.deletedTxIds || {};
+        state.syncQueue.upserts = {};
+        state.customers.forEach(c => { if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now(); });
         saveState(null, true);
         renderAll();
+        flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
         showToast(`✅ تمت استعادة ${custs.length} زبون من النسخة المشفّرة`);
       }
     });
@@ -6320,7 +6408,7 @@ async function syncMultiDeviceNow(manual = false) {
   }
   multiSyncRunning = true;
   try {
-    const url = `${getShopDbRoot(db)}/sync/${encodeURIComponent(ws)}.json`;
+    const url = `${db}/sync/${encodeURIComponent(ws)}.json`;
     const getRes = await fetchWithTimeout(url, { cache: "no-store" }, 12000);
     if (getRes.ok) {
       const remoteBundle = await getRes.json();
@@ -7062,7 +7150,7 @@ setInterval(() => {
 
 /* ==================== 6. Smart Android Back Button & Splash Hide ==================== */
 window.__handleAndroidBack = function() {
-  if (document.body.classList.contains("sub-locked")) {
+  if (document.body.classList.contains("sub-locked") || ($("lockScreen") && !$("lockScreen").hidden)) {
     return "exit";
   }
   if (modalStack.length > 0) {
@@ -7119,6 +7207,83 @@ function hideAppSplash() {
   setTimeout(() => { sp.hidden = true; }, 320);
 }
 
+
+/* ==================== 7. In-App Update Checker (GitHub Releases) ==================== */
+const UPDATE_API_URL = "https://api.github.com/repos/Marwan-hassan/debts/releases/tags/latest";
+const UPDATE_APK_URL = "https://github.com/Marwan-hassan/debts/releases/download/latest/daftar-alduyun.apk";
+
+function getInstalledApkVersion() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === "function") {
+      const code = Number(window.AndroidBridge.getAppVersionCode()) || 0;
+      const name = typeof window.AndroidBridge.getAppVersionName === "function"
+        ? String(window.AndroidBridge.getAppVersionName() || "")
+        : ("1.0." + code);
+      return { isApk: true, code, name };
+    }
+  } catch (_) {}
+  return { isApk: false, code: 0, name: "Web" };
+}
+
+function updateVersionLabelUI() {
+  const lbl = $("appVersionLbl");
+  if (!lbl) return;
+  const v = getInstalledApkVersion();
+  lbl.textContent = v.isApk
+    ? `إصدار التطبيق المثبّت: v${v.name} (رقم البناء ${v.code})`
+    : "نسخة الويب (تتحدث تلقائياً)";
+}
+
+async function checkAppUpdates(manual = false) {
+  updateVersionLabelUI();
+  const v = getInstalledApkVersion();
+  if (!v.isApk) {
+    if (manual) showToast("✅ أنت تستخدم نسخة الويب المحدّثة تلقائياً");
+    return;
+  }
+  if (!navigator.onLine) {
+    if (manual) showToast("📴 اتصل بالإنترنت لفحص التحديثات");
+    return;
+  }
+  try {
+    if (manual) showToast("🔍 جاري فحص وجود تحديث جديد...");
+    const res = await fetchWithTimeout(UPDATE_API_URL, { cache: "no-store" }, 10000);
+    if (!res.ok) {
+      if (manual) showToast("⚠️ تعذّر التحقق من التحديثات حالياً");
+      return;
+    }
+    const rel = await res.json();
+    const combined = `${rel.name || ""} ${rel.body || ""}`;
+    const mCode = combined.match(/BUILD_CODE:(\d+)/) || combined.match(/v1\.0\.(\d+)/);
+    const remoteCode = mCode ? parseInt(mCode[1], 10) : 0;
+    const apkAsset = Array.isArray(rel.assets) ? rel.assets.find(a => String(a.name || "").endsWith(".apk")) : null;
+    const dlUrl = (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : UPDATE_APK_URL;
+
+    if (remoteCode > v.code) {
+      const banner = $("appUpdateBanner");
+      if (banner) {
+        banner.hidden = false;
+        banner.innerHTML = `
+          <div style="font-weight:800; margin-bottom:6px;">🆕 يتوفر تحديث جديد للتطبيق (v1.0.${remoteCode}) — تُحفظ جميع بياناتك عند التحديث!</div>
+          <div class="row" style="flex-wrap:wrap;">
+            <button class="btn btn-success btn-xs" onclick="downloadAppUpdateNow('${esc(dlUrl)}')">⬇️ تنزيل التحديث الآن</button>
+            <button class="btn btn-outline btn-xs" onclick="$('appUpdateBanner').hidden=true">لاحقاً</button>
+          </div>
+        `;
+      }
+      if (manual) showToast(`🆕 يتوفر تحديث جديد (v1.0.${remoteCode})!`);
+    } else if (manual) {
+      showToast(`✅ لديك أحدث إصدار (v${v.name})`);
+    }
+  } catch (_) {
+    if (manual) showToast("⚠️ تعذّر الاتصال بخادم التحديثات");
+  }
+}
+
+function downloadAppUpdateNow(url) {
+  window.open(url || UPDATE_APK_URL, "_blank");
+}
+
 /* ==================== App Bootstrap ==================== */
 (function init() {
   loadState();
@@ -7151,6 +7316,7 @@ function hideAppSplash() {
   flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
   if (navigator.onLine) {
     setTimeout(() => syncRemoteSubscriptionStatus(false), 900);
+    setTimeout(() => checkAppUpdates(false), 2200);
   }
   if (state.settings.multiDeviceAuto && navigator.onLine) {
     setTimeout(() => syncMultiDeviceNow(false), 1400);
