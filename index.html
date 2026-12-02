@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -2282,9 +2283,12 @@
 
 <script>
 const STORAGE_KEY = "smart_debt_unified_v4";
+const FIREBASE_WEB_API_KEY = "AIzaSyDMuOaRImLzSpbeZF-ZDXuM48zQdcPF8LA";
+const FB_AUTH_CACHE_KEY = "dftr_fb_anon_auth_v1";
 // روابط النشر والمزامنة المثبّتة افتراضياً داخل التطبيق
 const DEFAULT_SITE_BASE_URL = "https://marwan-hassan.github.io/debts/";
 const DEFAULT_RTDB_URL = "https://daftar-alduyun-1a320-default-rtdb.europe-west1.firebasedatabase.app";
+let runtimePinCryptoKey = null;
 
 const DEFAULT_TPL = {
   friendly: "مرحباً {name}، نذكّرك بلطف بأن عليك مبلغ {amount} مستحق السداد لصالح {shop}. نشكرك على تعاونك 🙏",
@@ -2374,17 +2378,29 @@ function uid(prefix = "id") {
   return prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
 }
 
-function generateShareToken() {
+function sanitizePortalKeyPrefix(name) {
+  return String(name || "")
+    .trim()
+    .replace(/[.#$\[\]\/\\"'`\x00-\x1F\x7F]+/g, "")
+    .replace(/\s+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[_-]+|[_-]+$/g, "")
+    .slice(0, 28);
+}
+
+function generateShareToken(customerName = "") {
   const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let out = "";
+  const prefix = sanitizePortalKeyPrefix(customerName);
+  const randLen = prefix ? 5 : 18;
+  let suffix = "";
   if (window.crypto && crypto.getRandomValues) {
-    const arr = new Uint8Array(18);
+    const arr = new Uint8Array(randLen);
     crypto.getRandomValues(arr);
-    for (let i = 0; i < 18; i++) out += chars[arr[i] % chars.length];
+    for (let i = 0; i < randLen; i++) suffix += chars[arr[i] % chars.length];
   } else {
-    for (let i = 0; i < 18; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    for (let i = 0; i < randLen; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
   }
-  return out;
+  return prefix ? `${prefix}_${suffix}` : suffix;
 }
 
 function esc(s) {
@@ -2579,7 +2595,7 @@ function ensureCustomerSchema(c) {
     wa1: c.wa1 === "yes" || c.wa1 === "no" ? c.wa1 : "",
     wa2: c.wa2 === "yes" || c.wa2 === "no" ? c.wa2 : "",
     limit: Number(c.limit) > 0 ? Number(c.limit) : 0,
-    shareToken: c.shareToken || generateShareToken(),
+    shareToken: c.shareToken || generateShareToken(c.name),
     shareEnabled: c.shareEnabled !== false,
     lastSyncedAt: c.lastSyncedAt || null,
     updatedAt: Number(c.updatedAt) || Date.now(),
@@ -2626,6 +2642,161 @@ function getPreferredPhoneForSms(c) {
   return c.phone || c.phone2 || "";
 }
 
+/* ==================== Local AES-256-GCM Vault & Firebase Anonymous Auth ==================== */
+async function deriveLocalPinKey(pinStr, saltBytes) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode("DFTR_LOCAL_PIN::" + pinStr), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: saltBytes, iterations: 120000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptLocalVault(secretObj, cryptoKey, saltB64) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify(secretObj));
+  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, plain);
+  return {
+    v: 1,
+    alg: "AES-256-GCM",
+    salt: saltB64,
+    iv: bytesToB64(iv),
+    ct: bytesToB64(new Uint8Array(cipherBuf))
+  };
+}
+
+async function decryptLocalVault(vault, pinStr) {
+  const salt = b64ToBytes(vault.salt);
+  const iv = b64ToBytes(vault.iv);
+  const ct = b64ToBytes(vault.ct);
+  const key = await deriveLocalPinKey(pinStr, salt);
+  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return {
+    key,
+    data: JSON.parse(new TextDecoder().decode(plainBuf))
+  };
+}
+
+function persistEncryptedStorageAsync() {
+  if (!state.settings.pin || !runtimePinCryptoKey || !state.settings.pinSalt) return;
+  const secretSlice = {
+    customers: state.customers,
+    deletedCustIds: state.deletedCustIds,
+    deletedTxIds: state.deletedTxIds,
+    syncQueue: state.syncQueue,
+    cloudPassphrase: state.settings.cloudPassphrase || "",
+    cloudWorkspace: state.settings.cloudWorkspace || ""
+  };
+  encryptLocalVault(secretSlice, runtimePinCryptoKey, state.settings.pinSalt)
+    .then(vault => {
+      const shell = {
+        encrypted: true,
+        settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "" }),
+        subscription: state.subscription,
+        vault
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(shell)); } catch (_) {}
+    })
+    .catch(() => {});
+}
+
+function writeRawStorageSnapshot() {
+  if (state.settings.pin && runtimePinCryptoKey && state.settings.pinSalt) {
+    persistEncryptedStorageAsync();
+    return;
+  }
+  if (state._lockedVault) return;
+  try {
+    const cleanCopy = Object.assign({}, state);
+    delete cleanCopy._lockedVault;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanCopy));
+  } catch (_) {}
+}
+
+let fbAuthInFlight = null;
+
+async function ensureFirebaseAuth(forceRefresh = false) {
+  if (!FIREBASE_WEB_API_KEY) return null;
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(FB_AUTH_CACHE_KEY) || "null"); } catch (_) {}
+  if (!forceRefresh && cached && cached.idToken && cached.expiresAt && Date.now() < cached.expiresAt - 60000) {
+    return cached;
+  }
+  if (!navigator.onLine) return cached;
+  if (fbAuthInFlight && !forceRefresh) return fbAuthInFlight;
+
+  fbAuthInFlight = (async () => {
+    try {
+      if (cached && cached.refreshToken) {
+        const rRes = await fetchWithTimeout(
+          `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cached.refreshToken)}`
+          },
+          10000
+        );
+        if (rRes.ok) {
+          const d = await rRes.json();
+          const updated = {
+            uid: d.user_id || cached.uid,
+            idToken: d.id_token,
+            refreshToken: d.refresh_token || cached.refreshToken,
+            expiresAt: Date.now() + (Number(d.expires_in) || 3600) * 1000
+          };
+          try { localStorage.setItem(FB_AUTH_CACHE_KEY, JSON.stringify(updated)); } catch (_) {}
+          return updated;
+        }
+      }
+
+      const sRes = await fetchWithTimeout(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ returnSecureToken: true })
+        },
+        10000
+      );
+      if (sRes.ok) {
+        const d = await sRes.json();
+        const fresh = {
+          uid: d.localId,
+          idToken: d.idToken,
+          refreshToken: d.refreshToken,
+          expiresAt: Date.now() + (Number(d.expiresIn) || 3600) * 1000
+        };
+        try { localStorage.setItem(FB_AUTH_CACHE_KEY, JSON.stringify(fresh)); } catch (_) {}
+        return fresh;
+      }
+    } catch (_) {}
+    return cached;
+  })().finally(() => { fbAuthInFlight = null; });
+
+  return fbAuthInFlight;
+}
+
+async function fbAuthFetch(url, options = {}, timeoutMs = 10000) {
+  let auth = await ensureFirebaseAuth(false);
+  const attachAuth = (rawUrl, tok) => {
+    if (!tok) return rawUrl;
+    const sep = rawUrl.includes("?") ? "&" : "?";
+    return `${rawUrl}${sep}auth=${encodeURIComponent(tok)}`;
+  };
+  let res = await fetchWithTimeout(attachAuth(url, auth && auth.idToken), options, timeoutMs);
+  if (res.status === 401 && navigator.onLine) {
+    auth = await ensureFirebaseAuth(true);
+    if (auth && auth.idToken) {
+      res = await fetchWithTimeout(attachAuth(url, auth.idToken), options, timeoutMs);
+    }
+  }
+  return res;
+}
+
 /* ==================== Storage & Migration ==================== */
 function loadState() {
   try {
@@ -2637,11 +2808,42 @@ function loadState() {
       if (!state.settings.rtdbUrl && DEFAULT_RTDB_URL) state.settings.rtdbUrl = DEFAULT_RTDB_URL;
       state.settings.tpl = Object.assign({}, DEFAULT_TPL, (parsed.settings && parsed.settings.tpl) || {});
       state.subscription = Object.assign({}, state.subscription, parsed.subscription || {});
-      state.deletedCustIds = parsed.deletedCustIds || {};
-      state.deletedTxIds = parsed.deletedTxIds || {};
-      state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
-      state.customers = (parsed.customers || []).map(ensureCustomerSchema);
-      state.settings.onboarded = true;
+
+      if (parsed.encrypted && parsed.vault) {
+        state._lockedVault = parsed.vault;
+        state.customers = [];
+        state.deletedCustIds = {};
+        state.deletedTxIds = {};
+        state.syncQueue = { upserts: {}, deletes: {} };
+        state.settings.onboarded = true;
+      } else {
+        state._lockedVault = null;
+        state.deletedCustIds = parsed.deletedCustIds || {};
+        state.deletedTxIds = parsed.deletedTxIds || {};
+        state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
+        let migratedTokens = false;
+        state.customers = (parsed.customers || []).map(rawC => {
+          const cust = ensureCustomerSchema(rawC);
+          const pref = sanitizePortalKeyPrefix(cust.name);
+          if (pref && cust.shareToken && !cust.shareToken.startsWith(pref + "_")) {
+            const oldTok = cust.shareToken;
+            cust.shareToken = generateShareToken(cust.name);
+            cust.lastSyncedAt = null;
+            state.syncQueue.deletes = state.syncQueue.deletes || {};
+            state.syncQueue.deletes[oldTok] = Date.now();
+            if (cust.shareEnabled) {
+              state.syncQueue.upserts = state.syncQueue.upserts || {};
+              state.syncQueue.upserts[cust.id] = Date.now();
+            }
+            migratedTokens = true;
+          }
+          return cust;
+        });
+        state.settings.onboarded = true;
+        if (migratedTokens) {
+          writeRawStorageSnapshot();
+        }
+      }
     } else {
       const legacyKeys = ["debt_v2", "debt_v1", "offline_debt_manager_clean_v1"];
       for (const k of legacyKeys) {
@@ -2687,21 +2889,18 @@ function saveState(queueSyncCustId = null, skipMultiPush = false) {
     const cMod = state.customers.find(x => x.id === queueSyncCustId);
     if (cMod) cMod.updatedAt = Date.now();
   }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {
-    showToast("⚠️ تعذر حفظ البيانات في الذاكرة المحلية");
-  }
   if (queueSyncCustId) {
     const c = state.customers.find(x => x.id === queueSyncCustId);
     if (c && c.shareEnabled) {
       state.syncQueue.upserts[c.id] = Date.now();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-      updateSyncBadge();
-      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
     }
-  } else {
-    updateSyncBadge();
+  }
+
+  writeRawStorageSnapshot();
+  updateSyncBadge();
+
+  if (queueSyncCustId) {
+    flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
   }
   if (!skipMultiPush && state.settings.multiDeviceAuto && state.settings.cloudWorkspace && state.settings.cloudPassphrase && navigator.onLine && !portalMode) {
     clearTimeout(multiSyncDebounce);
@@ -2736,11 +2935,25 @@ function getDevicePortalsBase(db) {
   return `${getShopDbRoot(db)}/portals`;
 }
 
+async function claimShopOwnerUid(db) {
+  const auth = await ensureFirebaseAuth(false);
+  if (!auth || !auth.uid || !db || !navigator.onLine) return auth;
+  try {
+    await fbAuthFetch(`${getShopDbRoot(db)}/ownerUid.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(auth.uid)
+    }, 8000);
+  } catch (_) {}
+  return auth;
+}
+
 async function syncShopMetaToDb() {
   const db = getCleanRtdbUrl();
   if (!db || !navigator.onLine) return;
   try {
-    await fetchWithTimeout(`${getShopDbRoot(db)}/info.json`, {
+    await claimShopOwnerUid(db);
+    await fbAuthFetch(`${getShopDbRoot(db)}/info.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2841,17 +3054,18 @@ async function syncCustomerPortal(c) {
   const db = getCleanRtdbUrl();
   if (!db || !navigator.onLine) return false;
   try {
+    await claimShopOwnerUid(db);
     if (!c.shareEnabled) {
-      const delRes = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, { method: "DELETE" });
+      const delRes = await fbAuthFetch(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, { method: "DELETE" });
       if (delRes.ok) {
         delete state.syncQueue.upserts[c.id];
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeRawStorageSnapshot();
         return true;
       }
       return false;
     }
     const payload = buildPortalPayload(c);
-    const res = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, {
+    const res = await fbAuthFetch(`${getDevicePortalsBase(db)}/${encodeURIComponent(c.shareToken)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -2860,7 +3074,7 @@ async function syncCustomerPortal(c) {
       if (!c.lastSyncedAt) syncShopMetaToDb();
       c.lastSyncedAt = Date.now();
       delete state.syncQueue.upserts[c.id];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      writeRawStorageSnapshot();
       return true;
     }
   } catch (_) {}
@@ -2872,15 +3086,16 @@ async function deletePortalTokenCloud(token, fromQueue = false) {
   if (!token) return true;
   if (!fromQueue) {
     state.syncQueue.deletes[token] = Date.now();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    writeRawStorageSnapshot();
     updateSyncBadge();
   }
   if (!db || !navigator.onLine) return false;
   try {
-    const res = await fetchWithTimeout(`${getDevicePortalsBase(db)}/${encodeURIComponent(token)}.json`, { method: "DELETE" });
+    await claimShopOwnerUid(db);
+    const res = await fbAuthFetch(`${getDevicePortalsBase(db)}/${encodeURIComponent(token)}.json`, { method: "DELETE" });
     if (res.ok) {
       delete state.syncQueue.deletes[token];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      writeRawStorageSnapshot();
       updateSyncBadge();
       return true;
     }
@@ -3119,7 +3334,7 @@ async function syncAllPortalsNow() {
   state.customers.forEach(c => {
     if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
   });
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  writeRawStorageSnapshot();
   clearSyncRetry();
   syncRetryAttempt = 0;
   await flushSyncQueue({ notifyOnSuccess: true, manual: true });
@@ -3576,6 +3791,16 @@ function saveCustomerForm() {
   if (editingCustomerId) {
     const c = state.customers.find(x => x.id === editingCustomerId);
     if (!c) return;
+    const newPref = sanitizePortalKeyPrefix(name);
+    if (newPref && (!c.shareToken || !c.shareToken.startsWith(newPref + "_"))) {
+      const oldTok = c.shareToken;
+      c.shareToken = generateShareToken(name);
+      c.lastSyncedAt = null;
+      if (oldTok) {
+        state.syncQueue.deletes = state.syncQueue.deletes || {};
+        state.syncQueue.deletes[oldTok] = Date.now();
+      }
+    }
     c.name = name;
     c.phone = full1;
     c.phone2 = full2;
@@ -3788,7 +4013,7 @@ function regenerateCustomerToken(id) {
     cancelText: "إلغاء",
     onOk: () => {
       const oldTok = c.shareToken;
-      c.shareToken = generateShareToken();
+      c.shareToken = generateShareToken(c.name);
       c.lastSyncedAt = null;
       if (oldTok) {
         state.syncQueue.deletes = state.syncQueue.deletes || {};
@@ -5462,12 +5687,19 @@ function hashPin(p) {
 function configurePin() {
   if (state.settings.pin) {
     uiDialog({
-      title: "إلغاء رمز القفل PIN",
-      msg: "رمز القفل مفعل حالياً. هل تريد إلغاءه؟",
+      title: "إلغاء رمز القفل PIN والتشفير المحلي",
+      msg: "أدخل رمز PIN الحالي لتأكيد إلغاء القفل وفك تشفير التخزين المحلي:",
+      input: true,
+      placeholder: "رمز PIN الحالي",
       okText: "نعم، إلغاء القفل",
       cancelText: "إبقاء القفل",
-      onOk: () => {
+      onOk: (val) => {
+        const clean = normalizeDigits(val);
+        if (hashPin(clean) !== state.settings.pin) return showToast("❌ رمز PIN الحالي غير صحيح");
         state.settings.pin = null;
+        state.settings.pinSalt = "";
+        runtimePinCryptoKey = null;
+        state._lockedVault = null;
         saveState();
         updateHeader();
         showToast("🔓 تم إلغاء رمز القفل");
@@ -5475,19 +5707,26 @@ function configurePin() {
     });
   } else {
     uiDialog({
-      title: "تعيين رمز قفل PIN",
-      msg: "أدخل رمزاً رقمياً (4 إلى 8 أرقام) لقفل الدفتر:",
+      title: "🔐 تفعيل قفل PIN + تشفير بيانات الجهاز (AES-256)",
+      msg: "أدخل رمزاً رقمياً (4 إلى 8 أرقام). سيتم تشفير بيانات الزبائن في ذاكرة الجوال بهذا الرمز:",
       input: true,
       placeholder: "مثال: 1234",
-      okText: "تفعيل القفل",
+      okText: "تفعيل القفل والتشفير",
       cancelText: "إلغاء",
-      onOk: (val) => {
+      onOk: async (val) => {
         const clean = normalizeDigits(val);
         if (clean.length < 4) return showToast("⚠️ أدخل 4 أرقام على الأقل");
+        if (window.crypto && crypto.subtle) {
+          const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+          const saltB64 = bytesToB64(saltBytes);
+          runtimePinCryptoKey = await deriveLocalPinKey(clean, saltBytes);
+          state.settings.pinSalt = saltB64;
+        }
         state.settings.pin = hashPin(clean);
+        state._lockedVault = null;
         saveState();
         updateHeader();
-        showToast("🔒 تم تفعيل رمز القفل PIN");
+        showToast("🔒 تم تفعيل قفل PIN وتشفير البيانات محلياً");
       }
     });
   }
@@ -5495,10 +5734,13 @@ function configurePin() {
 
 function lockApp() {
   if (!state.settings.pin) return;
+  if (runtimePinCryptoKey && state.settings.pinSalt) {
+    persistEncryptedStorageAsync();
+  }
   $("lockShopTitle").textContent = state.settings.shopName || "دفتر الديون الذكي";
   $("pinInput").value = "";
   $("pinErr").textContent = "";
-  const canBio = !!(state.settings.biometricEnabled && isNativeBiometricAvailable());
+  const canBio = !!(state.settings.biometricEnabled && isNativeBiometricAvailable() && (!state._lockedVault || runtimePinCryptoKey));
   $("btnBiometricUnlock").hidden = !canBio;
   $("lockScreen").hidden = false;
   if (canBio) {
@@ -5508,14 +5750,34 @@ function lockApp() {
   }
 }
 
-function tryUnlock() {
+async function tryUnlock() {
   const v = normalizeDigits($("pinInput").value);
-  if (hashPin(v) === state.settings.pin) {
+  if (hashPin(v) !== state.settings.pin) {
+    $("pinErr").textContent = "رمز خاطئ، حاول مرة أخرى";
+    $("pinInput").value = "";
+    return;
+  }
+  try {
+    if (state._lockedVault) {
+      const res = await decryptLocalVault(state._lockedVault, v);
+      runtimePinCryptoKey = res.key;
+      state.customers = (res.data.customers || []).map(ensureCustomerSchema);
+      state.deletedCustIds = res.data.deletedCustIds || {};
+      state.deletedTxIds = res.data.deletedTxIds || {};
+      state.syncQueue = res.data.syncQueue || { upserts: {}, deletes: {} };
+      state.settings.cloudPassphrase = res.data.cloudPassphrase || "";
+      state.settings.cloudWorkspace = res.data.cloudWorkspace || "";
+      state._lockedVault = null;
+    } else if (state.settings.pinSalt && !runtimePinCryptoKey && window.crypto && crypto.subtle) {
+      runtimePinCryptoKey = await deriveLocalPinKey(v, b64ToBytes(state.settings.pinSalt));
+      persistEncryptedStorageAsync();
+    }
     $("lockScreen").hidden = true;
     document.body.classList.remove("privacy-blur");
     renderAll();
-  } else {
-    $("pinErr").textContent = "رمز خاطئ، حاول مرة أخرى";
+    flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
+  } catch (_) {
+    $("pinErr").textContent = "تعذر فك تشفير البيانات — تأكد من الرمز";
     $("pinInput").value = "";
   }
 }
@@ -5899,7 +6161,7 @@ function rowsToCustomers(rows) {
     if (!map.has(key)) {
       map.set(key, ensureCustomerSchema({
         name, phone: phone1, phone2, limit, wa1, wa2,
-        shareToken: token || generateShareToken(),
+        shareToken: (token && sanitizePortalKeyPrefix(name) && token.startsWith(sanitizePortalKeyPrefix(name) + "_")) ? token : generateShareToken(name),
         tx: []
       }));
     }
@@ -6290,7 +6552,7 @@ async function uploadEncryptedCloudBackup() {
     const enc = await encryptJsonPayload(snapshot, creds.pass);
     enc.updatedAt = Date.now();
     enc.custCount = state.customers.length;
-    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, {
+    const res = await fbAuthFetch(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(enc)
@@ -6409,7 +6671,7 @@ async function syncMultiDeviceNow(manual = false) {
   multiSyncRunning = true;
   try {
     const url = `${db}/sync/${encodeURIComponent(ws)}.json`;
-    const getRes = await fetchWithTimeout(url, { cache: "no-store" }, 12000);
+    const getRes = await fbAuthFetch(url, { cache: "no-store" }, 12000);
     if (getRes.ok) {
       const remoteBundle = await getRes.json();
       if (remoteBundle && remoteBundle.ct) {
@@ -6432,7 +6694,7 @@ async function syncMultiDeviceNow(manual = false) {
     };
     const enc = await encryptJsonPayload(mergedPayload, pass);
     enc.updatedAt = Date.now();
-    const putRes = await fetchWithTimeout(url, {
+    const putRes = await fbAuthFetch(url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(enc)
@@ -6738,7 +7000,7 @@ function getOrCreateDeviceId() {
       for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
     }
     state.subscription.deviceId = code;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    writeRawStorageSnapshot();
   }
   return state.subscription.deviceId;
 }
@@ -6846,13 +7108,13 @@ function enforceSubscriptionGate() {
   if (!ev.allowed) {
     if (ev.reason === "expired" && state.subscription.status !== "expired") {
       state.subscription.status = "expired";
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      writeRawStorageSnapshot();
     }
     showSubscriptionLockScreen(ev.reason);
     return false;
   }
   state.subscription.lastSeenAt = Math.max(state.subscription.lastSeenAt || 0, Date.now());
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  writeRawStorageSnapshot();
   document.body.classList.remove("sub-locked");
   $("subscriptionScreen").hidden = true;
   return true;
@@ -6889,7 +7151,7 @@ async function redeemCodeOnline(rawCode) {
   const codeUrl = `${db}/licenses/codes/${encodeURIComponent(code)}.json`;
   let getRes;
   try {
-    getRes = await fetchWithTimeout(codeUrl, { cache: "no-store" }, 12000);
+    getRes = await fbAuthFetch(codeUrl, { cache: "no-store" }, 12000);
   } catch (_) {
     return { ok: false, msg: "⚠️ تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مجدداً" };
   }
@@ -6906,7 +7168,7 @@ async function redeemCodeOnline(rawCode) {
   // Immediately delete the code from Firebase so it disappears permanently and cannot be reused
   let delRes;
   try {
-    delRes = await fetchWithTimeout(codeUrl, { method: "DELETE" }, 12000);
+    delRes = await fbAuthFetch(codeUrl, { method: "DELETE" }, 12000);
   } catch (_) {
     return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تثبيت التفعيل، حاول مرة أخرى" };
   }
@@ -6942,11 +7204,13 @@ async function redeemCodeOnline(rawCode) {
 
   // Record active device in Firebase so seller can view/extend/revoke remotely
   try {
-    await fetchWithTimeout(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, {
+    const authObj = await claimShopOwnerUid(db);
+    await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         deviceId: devId,
+        ownerUid: (authObj && authObj.uid) ? authObj.uid : "",
         shopName: state.settings.shopName || data.clientName || "محل جديد",
         clientName: data.clientName || "",
         clientPhone: data.clientPhone || "",
@@ -7013,7 +7277,7 @@ async function syncRemoteSubscriptionStatus(manual = false) {
   if (!db || !devId) return false;
 
   try {
-    const res = await fetchWithTimeout(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, { cache: "no-store" }, 10000);
+    const res = await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, { cache: "no-store" }, 10000);
     if (!res.ok) return false;
     const serverNow = parseServerNowFromRes(res);
     const remote = await res.json();
@@ -7026,6 +7290,16 @@ async function syncRemoteSubscriptionStatus(manual = false) {
       return false;
     }
     if (remote && remote.status === "active" && Number(remote.expiresAt) > serverNow) {
+      if (!remote.ownerUid) {
+        const authObj = await claimShopOwnerUid(db);
+        if (authObj && authObj.uid) {
+          fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}/ownerUid.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(authObj.uid)
+          }, 8000).catch(() => {});
+        }
+      }
       const needUpdate = (Number(remote.expiresAt) !== state.subscription.expiresAt) || state.subscription.status !== "active";
       if (needUpdate) {
         state.subscription.status = "active";
