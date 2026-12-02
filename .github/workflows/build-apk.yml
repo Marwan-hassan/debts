@@ -28,8 +28,10 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Generate Hardened Android Wrapper Project
+        id: build_meta
         run: |
           BUILD_NUM=$((100 + GITHUB_RUN_NUMBER))
+          echo "build_code=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
           mkdir -p app/src/main/java/com/marwan/daftar
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/values
@@ -307,12 +309,17 @@ jobs:
           gradle wrapper --gradle-version 8.5
           ./gradlew assembleRelease
 
+      - name: Prepare Release APK Filename
+        run: |
+          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK_SRC" daftar-alduyun.apk
+
       - name: Publish Release APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "Latest Release (BUILD_CODE:${{ 100 + github.run_number }})"
-          body: "BUILD_CODE:${{ 100 + github.run_number }}"
-          files: app/build/outputs/apk/release/*.apk
+          name: "Latest Release (BUILD_CODE:${{ steps.build_meta.outputs.build_code }})"
+          body: "BUILD_CODE:${{ steps.build_meta.outputs.build_code }}"
+          files: daftar-alduyun.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
