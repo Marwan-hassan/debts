@@ -1452,6 +1452,66 @@
       flex: none;
       align-items: center;
     }
+
+    /* Period Comparison & Import Preview */
+    .cmp-strip {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .delta-up { color: #16a34a; font-weight: 800; }
+    .delta-down { color: #dc2626; font-weight: 800; }
+    .delta-flat { color: var(--muted); font-weight: 800; }
+    .cmp-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+    }
+    .cmp-card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .cmp-vals {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preview-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .preview-tbl th {
+      background: #f8fafc;
+      padding: 7px 6px;
+      text-align: right;
+      border-bottom: 1.5px solid var(--border);
+      color: var(--primary-dark);
+      position: sticky;
+      top: 0;
+    }
+    .preview-tbl td {
+      padding: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs { flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -1615,6 +1675,7 @@
         <button class="tab-btn on" id="repTabDaily" onclick="switchReportMode('daily')">📅 يومي</button>
         <button class="tab-btn" id="repTabWeekly" onclick="switchReportMode('weekly')">📆 أسبوعي</button>
         <button class="tab-btn" id="repTabMonthly" onclick="switchReportMode('monthly')">🗓️ شهري</button>
+        <button class="tab-btn" id="repTabCompare" onclick="switchReportMode('compare')">⚖️ مقارنة</button>
       </div>
 
       <!-- التبويب اليومي -->
@@ -1656,7 +1717,8 @@
             <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('weekly')">📋 نسخ ملخص الأسبوع</button>
           </div>
         </div>
-        <div id="weeklyDateRangeLbl" class="mu" style="margin-bottom:10px; font-weight:700;"></div>
+        <div id="weeklyDateRangeLbl" class="mu" style="margin-bottom:8px; font-weight:700;"></div>
+        <div id="weeklyCompareStrip" class="cmp-strip" hidden></div>
         <div class="grid-4" style="margin-bottom:10px;">
           <div class="stat-tile red"><span>ديون الأسبوع (+)</span><b id="wkDebtSum">0 ₪</b></div>
           <div class="stat-tile green"><span>تحصيلات الأسبوع (-)</span><b id="wkPaySum">0 ₪</b></div>
@@ -1686,7 +1748,8 @@
             <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('monthly')">📋 نسخ ملخص الشهر</button>
           </div>
         </div>
-        <div id="monthlyMetaLbl" class="mu" style="margin-bottom:10px; font-weight:700;"></div>
+        <div id="monthlyMetaLbl" class="mu" style="margin-bottom:8px; font-weight:700;"></div>
+        <div id="monthlyCompareStrip" class="cmp-strip" hidden></div>
         <div class="grid-4" style="margin-bottom:10px;">
           <div class="stat-tile red"><span>ديون الشهر (+)</span><b id="moDebtSum">0 ₪</b></div>
           <div class="stat-tile green"><span>تحصيلات الشهر (-)</span><b id="moPaySum">0 ₪</b></div>
@@ -1706,6 +1769,36 @@
         <div style="font-weight:800; font-size:0.88rem; color:var(--primary-dark); margin:10px 0 6px;">🏆 أكثر الزبائن حركة خلال الشهر</div>
         <div id="monthlyTopCusts"></div>
       </div>
+
+      <!-- التبويب الرابع: مقارنة الأداء بين فترتين -->
+      <div id="repViewCompare" hidden>
+        <div class="card-title">
+          <span>⚖️ مقارنة الأداء بين فترتين</span>
+          <button class="btn btn-ghost btn-sm" onclick="copyComparisonReport()">📋 نسخ المقارنة</button>
+        </div>
+        <div class="pills" style="margin-bottom:10px;">
+          <button class="pill on" id="cmpPreMonth" onclick="setComparePreset('month')">هذا الشهر ÷ الشهر الماضي</button>
+          <button class="pill" id="cmpPreWeek" onclick="setComparePreset('week')">هذا الأسبوع ÷ الأسبوع الماضي</button>
+          <button class="pill" id="cmpPre30" onclick="setComparePreset('last30')">آخر 30 يوم ÷ الـ 30 السابقة</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div style="background:var(--primary-soft); border:1px solid var(--primary-border); border-radius:11px; padding:9px;">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--primary-dark); margin-bottom:6px;">🔵 الفترة الأولى (الحالية)</div>
+            <div class="grid-2">
+              <div><label style="font-size:0.72rem;">من:</label><input type="date" id="cmpAStart" style="padding:6px; font-size:0.8rem;" onchange="renderCompareReport()" /></div>
+              <div><label style="font-size:0.72rem;">إلى:</label><input type="date" id="cmpAEnd" style="padding:6px; font-size:0.8rem;" onchange="renderCompareReport()" /></div>
+            </div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:11px; padding:9px;">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--muted); margin-bottom:6px;">⚪ الفترة الثانية (للمقارنة)</div>
+            <div class="grid-2">
+              <div><label style="font-size:0.72rem;">من:</label><input type="date" id="cmpBStart" style="padding:6px; font-size:0.8rem;" onchange="renderCompareReport()" /></div>
+              <div><label style="font-size:0.72rem;">إلى:</label><input type="date" id="cmpBEnd" style="padding:6px; font-size:0.8rem;" onchange="renderCompareReport()" /></div>
+            </div>
+          </div>
+        </div>
+        <div id="cmpResults"></div>
+      </div>
     </div>
   </section>
 
@@ -1714,6 +1807,7 @@
     <div class="card">
       <div class="card-title">
         <span>📱 تعديل سريع لأرقام الجوال (1 و 2) والحد المسموح</span>
+        <button class="btn btn-ghost btn-sm" onclick="openBulkPortalLinksModal()">🔗 تفعيل/تعطيل روابط الزبائن</button>
       </div>
       <p class="mu" style="margin-bottom:10px;">
         أي تعديل هنا يُحفظ تلقائياً في جهازك وداخل ملفات Excel.
@@ -1725,10 +1819,10 @@
     <div class="card">
       <div class="card-title"><span>📥 استيراد قائمة أسماء ومبالغ دفعة واحدة</span></div>
       <p class="mu" style="margin-bottom:8px;">
-        اكتب كل زبون في سطر بصيغة: <code>الاسم المبلغ</code> أو <code>الاسم | 599123456 | المبلغ | الحد المسموح</code>
+        اكتب كل زبون في سطر بصيغة: <code>الاسم المبلغ</code> أو <code>الاسم | 599123456 | المبلغ | الحد المسموح</code> — يتم تحويل الأرقام العربية إلى إنجليزية تلقائياً مع معاينة قبل الحفظ.
       </p>
-      <textarea id="bulkText" rows="4" placeholder="محمد حسن 1250&#10;أحمد علي | 599123456 | 500 | 3000"></textarea>
-      <button class="btn btn-primary" style="margin-top:8px;" onclick="importBulkText()">استيراد القائمة</button>
+      <textarea id="bulkText" rows="4" placeholder="مروان 15&#10;أحمد علي | 599123456 | 500 | 3000" oninput="onBulkTextInput(this)"></textarea>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="importBulkText()">👁️ معاينة واستيراد القائمة</button>
     </div>
   </section>
 
@@ -1744,10 +1838,11 @@
         <button class="btn btn-primary btn-sm" onclick="openEarlyRenewalDialog()">🔑 إدخال كود تجديد</button>
         <button class="btn btn-success btn-sm" onclick="contactSellerForRenewal()">💬 تجديد عبر واتساب</button>
       </div>
-      <div class="grid-2">
+      <div class="grid-2" style="margin-bottom:8px;">
         <button class="btn btn-ghost btn-sm" onclick="syncAllPortalsNow()">🔄 مزامنة صفحات الزبائن</button>
         <button class="btn btn-outline btn-sm" onclick="copyDeviceId()">📋 نسخ معرّف الجهاز</button>
       </div>
+      <button class="btn btn-outline btn-sm" style="width:100%;" onclick="openBulkPortalLinksModal()">🔗 تعطيل أو تفعيل روابط بوابة الزبائن دفعة واحدة</button>
     </div>
     <div class="card">
       <div class="card-title">
@@ -1856,14 +1951,9 @@
       <div class="card-title"><span>🏪 الهوية والتخصيص (White-Label للبيع للمحلات)</span></div>
       <div class="grid-2">
         <div class="form-group">
-          <label>العملة:</label>
+          <label>العملة (معتمدة في كامل التطبيق):</label>
           <select id="setCurrency" onchange="saveBrandingSettings()">
-            <option value="₪">₪ شيكل</option>
-            <option value="د.أ">د.أ دينار أردني</option>
-            <option value="$">$ دولار أمريكي</option>
-            <option value="ر.س">ر.س ريال سعودي</option>
-            <option value="ج.م">ج.م جنيه مصري</option>
-            <option value="د.ع">د.ع دينار عراقي</option>
+            <option value="₪" selected>₪ شيكل</option>
           </select>
         </div>
         <div class="form-group">
@@ -1897,12 +1987,29 @@
         <button class="btn btn-outline" onclick="configurePin()">🔐 تعيين / إلغاء رمز PIN</button>
         <button class="btn btn-ghost" id="btnToggleBiometric" onclick="toggleBiometricSetting()">👆 البصمة: معطّلة</button>
       </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>⏱️ القفل التلقائي بعد مدة خمول (عند تفعيل رمز PIN):</label>
+        <select id="setAutoLockMin" onchange="saveAutoLockSetting()">
+          <option value="0">معطّل</option>
+          <option value="1">بعد دقيقة واحدة</option>
+          <option value="2">بعد دقيقتين</option>
+          <option value="5">بعد 5 دقائق</option>
+          <option value="10">بعد 10 دقائق</option>
+          <option value="15">بعد 15 دقيقة</option>
+        </select>
+        <div id="autoLockHint" class="mu" style="font-size:0.74rem; margin-top:4px;"></div>
+      </div>
       <button class="btn btn-danger" style="width:100%;" id="btnResetAll" onclick="resetAllData()">🗑️ مسح جميع البيانات</button>
     </div>
 
     <div class="dev-credit-box">
       <div style="font-weight:900; color:var(--primary-dark); font-size:0.9rem;">تطوير وإدارة: مروان ابوعودة</div>
       <div id="appVersionLbl" class="mu" style="margin:3px 0 4px; font-size:0.76rem;"></div>
+      <div id="lastUpdateCheckLbl" class="mu" style="margin-bottom:6px; font-size:0.73rem;"></div>
+      <label style="display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:0.78rem; font-weight:700; margin-bottom:8px; cursor:pointer; color:var(--text);">
+        <input type="checkbox" id="setAutoCheckUpdates" style="width:17px; height:17px; accent-color:var(--primary);" onchange="saveAutoUpdateSetting()" />
+        <span>فحص تلقائي لوجود تحديثات APK عند فتح التطبيق</span>
+      </label>
       <div style="margin:4px 0 8px;">للدعم الفني وتجديد الاشتراك: <b dir="ltr">+972 59-838-8216</b></div>
       <div class="row" style="justify-content:center; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" onclick="checkAppUpdates(true)">🔄 فحص التحديثات</button>
@@ -2036,6 +2143,7 @@
         <button type="button" class="calc-btn op" onclick="calcKey('00')">00</button>
       </div>
       <div class="chips" id="txQuickChips"></div>
+      <div id="txLimitWarn" class="sub-warn-banner" style="margin-top:6px; margin-bottom:0;" hidden></div>
     </div>
     <div id="txDiscountWrap" class="discount-box" hidden>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
@@ -2246,7 +2354,7 @@
       <h3>✨ مرحباً بك — تجهيز دفتر محلك</h3>
       <button class="btn btn-outline btn-sm" onclick="finishOnboarding(true)">تخطي</button>
     </div>
-    <p class="mu" style="margin-bottom:12px;">خصّص اسم محلك وعملتك ولون التطبيق في ثوانٍ (يمكنك تغييرها لاحقاً من الإعدادات):</p>
+    <p class="mu" style="margin-bottom:12px;">خصّص اسم محلك ولون التطبيق في ثوانٍ (يمكنك تغييرها لاحقاً من الإعدادات):</p>
     <div class="form-group">
       <label>اسم المحل / البقالة:</label>
       <input id="obShopName" type="text" placeholder="مثال: سوبرماركت البركة" />
@@ -2255,11 +2363,7 @@
       <div class="form-group">
         <label>العملة:</label>
         <select id="obCurrency">
-          <option value="₪">₪ شيكل</option>
-          <option value="د.أ">د.أ دينار أردني</option>
-          <option value="$">$ دولار</option>
-          <option value="ر.س">ر.س ريال</option>
-          <option value="ج.م">ج.م جنيه</option>
+          <option value="₪" selected>₪ شيكل</option>
         </select>
       </div>
       <div class="form-group">
@@ -2274,6 +2378,67 @@
     <div class="row" style="margin-top:10px;">
       <button class="btn btn-primary" style="flex:1;" onclick="finishOnboarding(false)">🚀 حفظ والبدء الآن</button>
       <button class="btn btn-outline" onclick="finishOnboarding(true)">تخطي</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة معاينة قبل الاستيراد (Excel / قائمة نصية) -->
+<div class="modal-backdrop" id="importPreviewModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="impPrevTitle">👁️ معاينة قبل الاستيراد</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('importPreviewModal')">✕</button>
+    </div>
+    <div id="impPrevStats" class="grid-4" style="margin-bottom:10px;"></div>
+    <div id="impPrevModeWrap" class="form-group" hidden>
+      <label>طريقة تطبيق الاستيراد:</label>
+      <select id="impPrevMode">
+        <option value="merge">🔄 دمج مع البيانات الحالية (إضافة الجدد وتحديث الموجودين)</option>
+        <option value="replace">⚠️ استبدال كامل البيانات الحالية بمحتوى الملف</option>
+      </select>
+    </div>
+    <div id="impPrevSkipped" class="warn-box" style="padding:7px 10px; font-size:0.78rem; margin-bottom:8px; background:var(--warning-bg); border:1px solid var(--warning-border); border-radius:9px; color:#92400e;" hidden></div>
+    <div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; margin-bottom:12px;">
+      <table class="preview-tbl" dir="rtl">
+        <thead>
+          <tr>
+            <th>الاسم</th>
+            <th>الجوال</th>
+            <th>المبلغ</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody id="impPrevBody"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="btn btn-success" style="flex:1;" onclick="confirmImportPreview()">✅ اعتماد الاستيراد الآن</button>
+      <button class="btn btn-outline" onclick="closeModal('importPreviewModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تعطيل أو تفعيل روابط بوابة الزبائن دفعة واحدة -->
+<div class="modal-backdrop" id="bulkPortalLinksModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔗 إدارة روابط بوابة الزبائن دفعة واحدة</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('bulkPortalLinksModal')">✕</button>
+    </div>
+    <div id="bplStatsBar" class="cmp-strip" style="margin-bottom:10px;"></div>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button class="btn btn-success btn-sm" onclick="bulkSetAllPortals(true)">▶️ تفعيل جميع الروابط</button>
+      <button class="btn btn-danger btn-sm" onclick="bulkSetAllPortals(false)">⏸️ تعطيل جميع الروابط</button>
+    </div>
+    <input id="bplSearchInput" type="search" placeholder="🔍 ابحث عن زبون لتفعيل/تعطيل رابطه..." oninput="renderBulkPortalLinksModal()" style="margin-bottom:8px;" />
+    <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+      <button class="btn btn-outline btn-xs" onclick="toggleBplSelectAll()">☑️ تحديد الكل / إلغاء</button>
+      <span class="mu" id="bplSelectedCount">المحدد: 0</span>
+    </div>
+    <div id="bplCheckList" style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px 8px; margin-bottom:10px;"></div>
+    <div class="grid-2">
+      <button class="btn btn-primary btn-sm" onclick="applyBulkPortalSelection(true)">▶️ تفعيل المحددين</button>
+      <button class="btn btn-warning btn-sm" onclick="applyBulkPortalSelection(false)">⏸️ تعطيل المحددين</button>
     </div>
   </div>
 </div>
@@ -2309,6 +2474,10 @@ let state = {
     themeColor: "#0f766e",
     defLimit: 2000,
     pin: null,
+    autoLockMinutes: 0,
+    autoCheckUpdates: true,
+    lastUpdateCheckAt: 0,
+    dismissedUpdateCode: 0,
     biometricEnabled: false,
     lastBackupAt: null,
     lastCloudBackupAt: null,
@@ -2420,10 +2589,17 @@ function normAr(s) {
     .trim();
 }
 
-function fmt(n, curOverride) {
+function toEnglishDigits(str) {
+  return String(str == null ? "" : str)
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/٫/g, ".")
+    .replace(/٬/g, "");
+}
+
+function fmt(n) {
   const num = Number(n) || 0;
-  const cur = curOverride || state.settings.cur || "₪";
-  return (Math.round(num * 100) / 100).toLocaleString("en-US") + " " + cur;
+  return (Math.round(num * 100) / 100).toLocaleString("en-US") + " ₪";
 }
 
 function showToast(msg) {
@@ -2537,6 +2713,9 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !portalMode && navigator.onLine && getPendingSyncCount() > 0) {
     flushSyncQueue({ silentIfNoDb: true });
   }
+  if (!document.hidden) {
+    if (checkAutoLockIdle()) return;
+  }
   if (!state.settings.pin || !$("lockScreen").hidden || portalMode) {
     document.body.classList.remove("privacy-blur");
     return;
@@ -2546,7 +2725,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ==================== Phone Normalization & WhatsApp Helpers ==================== */
 function normalizeDigits(v) {
-  return String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+  return toEnglishDigits(v).replace(/\D/g, "");
 }
 
 function splitPhone(full) {
@@ -2804,6 +2983,7 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state.settings = Object.assign({}, state.settings, parsed.settings || {});
+      state.settings.cur = "₪";
       if (!state.settings.siteBaseUrl && DEFAULT_SITE_BASE_URL) state.settings.siteBaseUrl = DEFAULT_SITE_BASE_URL;
       if (!state.settings.rtdbUrl && DEFAULT_RTDB_URL) state.settings.rtdbUrl = DEFAULT_RTDB_URL;
       state.settings.tpl = Object.assign({}, DEFAULT_TPL, (parsed.settings && parsed.settings.tpl) || {});
@@ -3010,7 +3190,7 @@ function buildPortalPayload(c) {
     shopPhone: state.settings.shopPhone || "",
     shopAddress: state.settings.shopAddress || "",
     themeColor: state.settings.themeColor || "#0f766e",
-    cur: state.settings.cur || "₪",
+    cur: "₪",
     customerName: c.name,
     balance: s.balance,
     limit: s.limit,
@@ -3289,8 +3469,12 @@ async function flushSyncQueue(opts = {}) {
       }
       updateSyncBadge();
     }
+    if (currentPage === "customers") renderCustomers();
     if (activeCustomerId && $("detailModal").classList.contains("open")) {
       renderDetailModal(activeCustomerId);
+    }
+    if ($("bulkPortalLinksModal").classList.contains("open")) {
+      renderBulkPortalLinksModal();
     }
   } finally {
     syncRunning = false;
@@ -3355,6 +3539,7 @@ window.addEventListener("online", () => {
       syncOnlineDelayTimer = null;
       flushSyncQueue({ notifyOnSuccess: true, fromOnline: true });
       if (state.settings.multiDeviceAuto) syncMultiDeviceNow(false);
+      if (Date.now() - (state.settings.lastUpdateCheckAt || 0) > 21600000) checkAppUpdates(false);
     }, 1000);
   } else if (pending > 0 && !hasDb) {
     showToast(`🌐 عاد الإنترنت — لديك ${pending} تحديث بانتظار ضبط رابط Firebase في الإعدادات`);
@@ -3464,6 +3649,7 @@ function renderFilterPills() {
     ["all", "الكل"],
     ["limit", "وصلوا للحد"],
     ["overdue", "متأخرون"],
+    ["unsynced", "بانتظار المزامنة"],
     ["healthy", "سليم"],
     ["nophone", "بدون رقم"],
     ["zero", "رصيد صفر"]
@@ -3497,6 +3683,12 @@ function renderCustomers() {
     if (currentFilter === "limit") return s.limitReached || s.nearLimit;
     if (currentFilter === "overdue") return s.overdue;
     if (currentFilter === "healthy") return !s.limitReached && !s.overdue;
+    if (currentFilter === "unsynced") {
+      return !!(
+        (c.shareEnabled && (state.syncQueue.upserts[c.id] || !c.lastSyncedAt)) ||
+        (!c.shareEnabled && c.shareToken && state.syncQueue.deletes && state.syncQueue.deletes[c.shareToken])
+      );
+    }
     if (currentFilter === "nophone") return !c.phone && !c.phone2;
     if (currentFilter === "zero") return s.balance === 0;
     return true;
@@ -3525,6 +3717,8 @@ function renderCustomers() {
     else if (s.nearLimit) badges += `<span class="badge b-warn">⚠️ اقترب من الحد</span>`;
     if (s.overdue) badges += `<span class="badge b-warn">⏰ متأخر</span>`;
     if (!badges) badges = `<span class="badge b-pos">✓ سليم</span>`;
+    const sm = getCustomerSyncMeta(c);
+    badges += `<span class="badge ${sm.cls}" title="${esc(sm.title)}">${sm.label}</span>`;
 
 
 
@@ -3645,7 +3839,22 @@ function applyBotToCustomer(custId) {
   pendingPickBot = null;
 }
 
-function commitBotTx(c, type, amount, note) {
+function commitBotTx(c, type, amount, note, forceOverLimit = false) {
+  if (!forceOverLimit && type === "debt" && c.limit > 0) {
+    const curBal = calcBalance(c);
+    const projected = Math.round((curBal + amount) * 100) / 100;
+    if (projected > c.limit) {
+      const excess = Math.round((projected - c.limit) * 100) / 100;
+      uiDialog({
+        title: "🚨 تنبيه: تجاوز الحد المسموح",
+        msg: `الزبون: ${c.name}\nالرصيد الحالي: ${fmt(curBal)}\nالدين الجديد: ${fmt(amount)}\nالرصيد بعد الإضافة: ${fmt(projected)}\nالحد المسموح: ${fmt(c.limit)} (تجاوز بمقدار ${fmt(excess)})\n\nهل تريد اعتماد هذه الحركة رغم تجاوز الحد؟`,
+        okText: "✅ اعتماد رغم التجاوز",
+        cancelText: "إلغاء",
+        onOk: () => commitBotTx(c, type, amount, note, true)
+      });
+      return;
+    }
+  }
   const now = new Date();
   const meta = txTypeMeta(type);
   const tx = {
@@ -4169,6 +4378,35 @@ function onTxAmtInput() {
     prev.style.display = "none";
   }
   updateDiscountHint();
+  updateTxLimitWarning();
+}
+
+function updateTxLimitWarning() {
+  const box = $("txLimitWarn");
+  if (!box) return;
+  const c = state.customers.find(x => x.id === txCtx.custId);
+  if (!c || !(c.limit > 0)) { box.hidden = true; return; }
+  const type = txCtx.editTxId ? $("txTypeSelect").value : txCtx.type;
+  if (type !== "debt") { box.hidden = true; return; }
+  const amount = evalMathExpr($("txAmt").value) || 0;
+  if (!(amount > 0)) { box.hidden = true; return; }
+
+  let baseBal = calcBalance(c);
+  if (txCtx.editTxId) {
+    const oldTx = c.tx.find(t => t.id === txCtx.editTxId);
+    if (oldTx) baseBal -= (oldTx.type === "debt" ? oldTx.amount : -oldTx.amount);
+  }
+  const projected = Math.round((baseBal + amount) * 100) / 100;
+  if (projected > c.limit) {
+    const excess = Math.round((projected - c.limit) * 100) / 100;
+    box.hidden = false;
+    box.textContent = `🚨 تنبيه: الرصيد سيصبح ${fmt(projected)} ويتجاوز الحد المسموح (${fmt(c.limit)}) بمقدار ${fmt(excess)}!`;
+  } else if (projected === c.limit) {
+    box.hidden = false;
+    box.textContent = `⚠️ تنبيه: الرصيد سيصل إلى الحد المسموح بالضبط (${fmt(c.limit)}).`;
+  } else {
+    box.hidden = true;
+  }
 }
 
 function updateDiscountHint() {
@@ -4232,6 +4470,7 @@ function openTxModal(custId, type) {
 
   renderTxQuickChips(c, type);
   updateDiscountHint();
+  updateTxLimitWarning();
   openModal("txModal");
   setTimeout(() => $("txAmt").focus(), 60);
 }
@@ -4260,6 +4499,7 @@ function openEditTxModal(custId, txId) {
   $("txSaveBtn").style.flex = "1";
 
   renderTxQuickChips(c, tx.type);
+  updateTxLimitWarning();
   openModal("txModal");
   setTimeout(() => $("txAmt").focus(), 60);
 }
@@ -4273,6 +4513,7 @@ function onTxTypeChange() {
   const c = state.customers.find(x => x.id === txCtx.custId);
   if (c) renderTxQuickChips(c, t);
   updateDiscountHint();
+  updateTxLimitWarning();
 }
 
 function renderTxQuickChips(c, type) {
@@ -4297,7 +4538,7 @@ function setFullPayAmt(bal) {
   onTxAmtInput();
 }
 
-function saveTxModal() {
+function saveTxModal(forceOverLimit = false) {
   const c = state.customers.find(x => x.id === txCtx.custId);
   if (!c) return;
   const rawAmt = $("txAmt").value.trim();
@@ -4307,6 +4548,25 @@ function saveTxModal() {
 
   if (!(amount > 0) && !(discAmt > 0)) {
     return showToast("⚠️ يرجى إدخال مبلغ صحيح أكبر من صفر");
+  }
+  if (!forceOverLimit && type === "debt" && c.limit > 0 && amount > 0) {
+    let baseBal = calcBalance(c);
+    if (txCtx.editTxId) {
+      const oldTx = c.tx.find(t => t.id === txCtx.editTxId);
+      if (oldTx) baseBal -= (oldTx.type === "debt" ? oldTx.amount : -oldTx.amount);
+    }
+    const projected = Math.round((baseBal + amount) * 100) / 100;
+    if (projected > c.limit) {
+      const excess = Math.round((projected - c.limit) * 100) / 100;
+      uiDialog({
+        title: "🚨 تنبيه: تجاوز الحد المسموح",
+        msg: `الزبون: ${c.name}\nالرصيد الحالي: ${fmt(baseBal)}\nالدين المدخل: ${fmt(amount)}\nالرصيد المتوقع: ${fmt(projected)}\nالحد المسموح: ${fmt(c.limit)} (تجاوز بمقدار ${fmt(excess)})\n\nهل تريد حفظ الحركة رغم تجاوز الحد؟`,
+        okText: "✅ حفظ رغم التجاوز",
+        cancelText: "إلغاء",
+        onOk: () => saveTxModal(true)
+      });
+      return;
+    }
   }
   const date = $("txDate").value || todayStr();
   const due = type === "debt" ? ($("txDue").value || "") : "";
@@ -4812,16 +5072,170 @@ function switchReportMode(mode) {
   $("repTabDaily").classList.toggle("on", mode === "daily");
   $("repTabWeekly").classList.toggle("on", mode === "weekly");
   $("repTabMonthly").classList.toggle("on", mode === "monthly");
+  $("repTabCompare").classList.toggle("on", mode === "compare");
   $("repViewDaily").hidden = mode !== "daily";
   $("repViewWeekly").hidden = mode !== "weekly";
   $("repViewMonthly").hidden = mode !== "monthly";
+  $("repViewCompare").hidden = mode !== "compare";
   renderReportsPage();
 }
 
 function renderReportsPage() {
   if (reportMode === "daily") renderDailyLog();
   else if (reportMode === "weekly") renderWeeklyReport();
-  else renderMonthlyReport();
+  else if (reportMode === "monthly") renderMonthlyReport();
+  else renderCompareReport();
+}
+
+function summarizePeriodRange(startDate, endDate) {
+  const txs = collectAllTxInRange(startDate, endDate);
+  const debt = Math.round(txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const pay = Math.round(txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const disc = Math.round(txs.filter(t => t.type === "discount").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const net = Math.round((debt - pay - disc) * 100) / 100;
+  const rate = debt > 0 ? Math.min(999, Math.round(((pay + disc) / debt) * 100)) : (pay > 0 ? 100 : 0);
+  const activeCusts = new Set(txs.map(t => t.custId)).size;
+  return { debt, pay, disc, net, rate, count: txs.length, activeCusts };
+}
+
+function formatDeltaBadge(curr, prev, higherIsGood = true) {
+  const diff = Math.round((curr - prev) * 100) / 100;
+  if (Math.abs(diff) < 0.01) return `<span class="delta-flat">━ 0%</span>`;
+  let pctTxt = "";
+  if (Math.abs(prev) > 0.01) {
+    const pct = Math.round((diff / Math.abs(prev)) * 100);
+    pctTxt = ` (${pct > 0 ? "+" : ""}${pct}%)`;
+  } else {
+    pctTxt = " (جديد)";
+  }
+  const good = higherIsGood ? (diff > 0) : (diff < 0);
+  const cls = good ? "delta-up" : "delta-down";
+  const arrow = diff > 0 ? "▲" : "▼";
+  return `<span class="${cls}">${arrow}${pctTxt}</span>`;
+}
+
+function setComparePreset(preset) {
+  ["Month", "Week", "30"].forEach(k => {
+    const el = $("cmpPre" + k);
+    if (el) el.classList.remove("on");
+  });
+  const today = todayStr();
+  if (preset === "month") {
+    $("cmpPreMonth").classList.add("on");
+    const [y, m] = today.split("-").map(Number);
+    const lastA = new Date(y, m, 0).getDate();
+    const prevD = new Date(y, m - 2, 1);
+    const py = prevD.getFullYear(), pm = prevD.getMonth() + 1;
+    const lastB = new Date(py, pm, 0).getDate();
+    $("cmpAStart").value = `${y}-${String(m).padStart(2, "0")}-01`;
+    $("cmpAEnd").value = `${y}-${String(m).padStart(2, "0")}-${String(lastA).padStart(2, "0")}`;
+    $("cmpBStart").value = `${py}-${String(pm).padStart(2, "0")}-01`;
+    $("cmpBEnd").value = `${py}-${String(pm).padStart(2, "0")}-${String(lastB).padStart(2, "0")}`;
+  } else if (preset === "week") {
+    $("cmpPreWeek").classList.add("on");
+    const p = today.split("-").map(Number);
+    const daysSinceSat = (new Date(p[0], p[1] - 1, p[2]).getDay() + 1) % 7;
+    const thisSat = dateShiftStr(today, -daysSinceSat);
+    const prevSat = dateShiftStr(thisSat, -7);
+    $("cmpAStart").value = thisSat;
+    $("cmpAEnd").value = dateShiftStr(thisSat, 6);
+    $("cmpBStart").value = prevSat;
+    $("cmpBEnd").value = dateShiftStr(prevSat, 6);
+  } else {
+    $("cmpPre30").classList.add("on");
+    $("cmpAStart").value = dateShiftStr(today, -29);
+    $("cmpAEnd").value = today;
+    $("cmpBStart").value = dateShiftStr(today, -59);
+    $("cmpBEnd").value = dateShiftStr(today, -30);
+  }
+  renderCompareReport();
+}
+
+function renderCompareReport() {
+  if (!$("cmpAStart").value || !$("cmpBStart").value) {
+    setComparePreset("month");
+    return;
+  }
+  const aS = $("cmpAStart").value, aE = $("cmpAEnd").value;
+  const bS = $("cmpBStart").value, bE = $("cmpBEnd").value;
+  if (!aS || !aE || !bS || !bE) return;
+
+  const a = summarizePeriodRange(aS <= aE ? aS : aE, aS <= aE ? aE : aS);
+  const b = summarizePeriodRange(bS <= bE ? bS : bE, bS <= bE ? bE : bS);
+
+  const metrics = [
+    { title: "🔴 الديون / المبيعات الآجلة", va: fmt(a.debt), vb: fmt(b.debt), diff: fmt(Math.abs(a.debt - b.debt)), sign: a.debt >= b.debt ? "+" : "-", badge: formatDeltaBadge(a.debt, b.debt, true) },
+    { title: "🟢 إجمالي التحصيلات", va: fmt(a.pay), vb: fmt(b.pay), diff: fmt(Math.abs(a.pay - b.pay)), sign: a.pay >= b.pay ? "+" : "-", badge: formatDeltaBadge(a.pay, b.pay, true) },
+    { title: "📊 صافي الرصيد", va: fmt(a.net), vb: fmt(b.net), diff: fmt(Math.abs(a.net - b.net)), sign: a.net >= b.net ? "+" : "-", badge: formatDeltaBadge(a.net, b.net, false) },
+    { title: "🎯 نسبة التحصيل", va: a.rate + "%", vb: b.rate + "%", diff: Math.abs(a.rate - b.rate) + "%", sign: a.rate >= b.rate ? "+" : "-", badge: formatDeltaBadge(a.rate, b.rate, true) },
+    { title: "🧾 عدد الحركات", va: String(a.count), vb: String(b.count), diff: String(Math.abs(a.count - b.count)), sign: a.count >= b.count ? "+" : "-", badge: formatDeltaBadge(a.count, b.count, true) },
+    { title: "👥 الزبائن النشطون", va: String(a.activeCusts), vb: String(b.activeCusts), diff: String(Math.abs(a.activeCusts - b.activeCusts)), sign: a.activeCusts >= b.activeCusts ? "+" : "-", badge: formatDeltaBadge(a.activeCusts, b.activeCusts, true) }
+  ];
+
+  const maxV = Math.max(1, a.debt, b.debt, a.pay, b.pay);
+  const barPct = v => v > 0 ? Math.max(6, Math.round((v / maxV) * 100)) : 2;
+
+  $("cmpResults").innerHTML = `
+    <div class="grid-2" style="margin-bottom:10px;">
+      ${metrics.map(m => `
+        <div class="cmp-card">
+          <div class="cmp-card-hdr"><span>${m.title}</span>${m.badge}</div>
+          <div class="cmp-vals">
+            <div><span class="mu" style="font-size:0.7rem;">الفترة الأولى</span><div style="font-size:1.05rem; font-weight:900; color:var(--text);">${m.va}</div></div>
+            <div style="text-align:left;"><span class="mu" style="font-size:0.7rem;">الفترة الثانية</span><div style="font-size:0.9rem; font-weight:800; color:var(--muted);">${m.vb}</div></div>
+          </div>
+          <div class="mu" style="font-size:0.72rem; margin-top:4px;">الفرق: <b dir="ltr">${m.sign}${m.diff}</b></div>
+        </div>
+      `).join("")}
+    </div>
+    <div class="chart-box" style="margin-bottom:0;">
+      <div class="chart-legend">
+        <span>📊 مقارنة بصرية بين الفترتين</span>
+        <div class="legend-items">
+          <span><i class="legend-dot" style="background:#ef4444;"></i>ديون</span>
+          <span><i class="legend-dot" style="background:#16a34a;"></i>تحصيلات</span>
+        </div>
+      </div>
+      <div class="bar-chart" style="height:130px;">
+        <div class="chart-col">
+          <div class="chart-bars" style="max-width:60px;">
+            <div class="chart-bar debt" style="height:${barPct(a.debt)}%;" title="ديون الفترة الأولى: ${fmt(a.debt)}"></div>
+            <div class="chart-bar pay" style="height:${barPct(a.pay)}%;" title="تحصيلات الفترة الأولى: ${fmt(a.pay)}"></div>
+          </div>
+          <div class="chart-lbl">الفترة الأولى</div>
+          <div class="chart-sub-val">${esc(aS.slice(5))} → ${esc(aE.slice(5))}</div>
+        </div>
+        <div class="chart-col">
+          <div class="chart-bars" style="max-width:60px;">
+            <div class="chart-bar debt" style="height:${barPct(b.debt)}%;" title="ديون الفترة الثانية: ${fmt(b.debt)}"></div>
+            <div class="chart-bar pay" style="height:${barPct(b.pay)}%;" title="تحصيلات الفترة الثانية: ${fmt(b.pay)}"></div>
+          </div>
+          <div class="chart-lbl">الفترة الثانية</div>
+          <div class="chart-sub-val">${esc(bS.slice(5))} → ${esc(bE.slice(5))}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function copyComparisonReport() {
+  const aS = $("cmpAStart").value, aE = $("cmpAEnd").value;
+  const bS = $("cmpBStart").value, bE = $("cmpBEnd").value;
+  if (!aS || !bS) return;
+  const a = summarizePeriodRange(aS <= aE ? aS : aE, aS <= aE ? aE : aS);
+  const b = summarizePeriodRange(bS <= bE ? bS : bE, bS <= bE ? bE : bS);
+  const txt = [
+    `⚖️ مقارنة الأداء — ${state.settings.shopName}`,
+    `• الفترة الأولى: ${aS} إلى ${aE}`,
+    `  ديون: ${fmt(a.debt)} | تحصيلات: ${fmt(a.pay)} | صافي: ${fmt(a.net)} | نسبة التحصيل: ${a.rate}%`,
+    `• الفترة الثانية: ${bS} إلى ${bE}`,
+    `  ديون: ${fmt(b.debt)} | تحصيلات: ${fmt(b.pay)} | صافي: ${fmt(b.net)} | نسبة التحصيل: ${b.rate}%`
+  ].join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast("📋 تم نسخ ملخص المقارنة"));
+  } else {
+    prompt("انسخ ملخص المقارنة:", txt);
+  }
 }
 
 function dateShiftStr(baseDateStr, deltaDays) {
@@ -4930,6 +5344,12 @@ function renderWeeklyReport() {
   $("wkPaySum").textContent = fmt(paySum);
   $("wkNetSum").textContent = fmt(debtSum - paySum - discSum);
   $("wkRateSum").textContent = rate + "%";
+  const prevWk = summarizePeriodRange(dateShiftStr(start, -7), dateShiftStr(end, -7));
+  const wkStrip = $("weeklyCompareStrip");
+  if (wkStrip) {
+    wkStrip.hidden = false;
+    wkStrip.innerHTML = `<span>⚖️ مقارنة بالأسبوع السابق:</span><span>الديون: ${formatDeltaBadge(debtSum, prevWk.debt, true)}</span><span>التحصيلات: ${formatDeltaBadge(paySum, prevWk.pay, true)}</span>`;
+  }
 
   const dayNames = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
   const buckets = [];
@@ -4970,6 +5390,15 @@ function renderMonthlyReport() {
   $("moPaySum").textContent = fmt(paySum);
   $("moNetSum").textContent = fmt(debtSum - paySum - discSum);
   $("moRateSum").textContent = rate + "%";
+  const prevMoDate = new Date(yr, mo - 2, 1);
+  const pYr = prevMoDate.getFullYear(), pMo = prevMoDate.getMonth() + 1;
+  const pLastDay = new Date(pYr, pMo, 0).getDate();
+  const prevMo = summarizePeriodRange(`${pYr}-${String(pMo).padStart(2, "0")}-01`, `${pYr}-${String(pMo).padStart(2, "0")}-${String(pLastDay).padStart(2, "0")}`);
+  const moStrip = $("monthlyCompareStrip");
+  if (moStrip) {
+    moStrip.hidden = false;
+    moStrip.innerHTML = `<span>⚖️ مقارنة بالشهر السابق (${pYr}-${String(pMo).padStart(2, "0")}):</span><span>الديون: ${formatDeltaBadge(debtSum, prevMo.debt, true)}</span><span>التحصيلات: ${formatDeltaBadge(paySum, prevMo.pay, true)}</span>`;
+  }
 
   // 5 weekly buckets across the month (days 1-7, 8-14, 15-21, 22-28, 29-31)
   const ranges = [[1, 7], [8, 14], [15, 21], [22, 28]];
@@ -5576,46 +6005,165 @@ function inlineUpdateLimit(id, val) {
   showToast("✓ تم تحديث الحد المسموح");
 }
 
+let pendingImportPreview = null;
+
+function onBulkTextInput(el) {
+  const orig = el.value;
+  const converted = toEnglishDigits(orig);
+  if (converted !== orig) {
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    el.value = converted;
+    try { el.setSelectionRange(start, end); } catch (_) {}
+  }
+}
+
+function openImportPreviewModal(payload) {
+  pendingImportPreview = payload;
+  $("impPrevTitle").textContent = payload.title || "👁️ معاينة قبل الاستيراد";
+  $("impPrevModeWrap").hidden = !payload.allowReplace;
+  $("impPrevMode").value = payload.defaultMode || "merge";
+
+  const items = payload.items || [];
+  const newCnt = items.filter(x => x.isNew).length;
+  const updCnt = items.length - newCnt;
+  const totalAmt = Math.round(items.reduce((a, x) => a + (Number(x.amount) || 0), 0) * 100) / 100;
+
+  $("impPrevStats").innerHTML = `
+    <div class="stat-tile teal"><span>الزبائن</span><b>${items.length}</b></div>
+    <div class="stat-tile green"><span>جدد</span><b>${newCnt}</b></div>
+    <div class="stat-tile"><span>موجودون</span><b>${updCnt}</b></div>
+    <div class="stat-tile red"><span>إجمالي المبالغ</span><b>${fmt(totalAmt)}</b></div>
+  `;
+
+  if (payload.skippedCount > 0) {
+    $("impPrevSkipped").hidden = false;
+    $("impPrevSkipped").textContent = `⚠️ تم تجاهل ${payload.skippedCount} سطر فارغ أو غير صالح.`;
+  } else {
+    $("impPrevSkipped").hidden = true;
+  }
+
+  const maxShow = 40;
+  const rowsHtml = items.slice(0, maxShow).map(x => `
+    <tr>
+      <td><b>${esc(x.name)}</b></td>
+      <td dir="ltr">${esc(x.phone ? formatPhonePretty(x.phone) : "-")}</td>
+      <td class="${x.amount > 0 ? "neg" : "pos"}" style="font-weight:800;">${fmt(x.amount)}</td>
+      <td><span class="badge ${x.isNew ? "b-pos" : "b-info"}">${x.isNew ? "جديد" : "موجود"}</span></td>
+    </tr>
+  `).join("");
+  const extraNote = items.length > maxShow
+    ? `<tr><td colspan="4" style="text-align:center; color:var(--muted);">... و ${items.length - maxShow} زبون آخر</td></tr>`
+    : "";
+  $("impPrevBody").innerHTML = rowsHtml + extraNote;
+  openModal("importPreviewModal");
+}
+
+function confirmImportPreview() {
+  if (!pendingImportPreview) return;
+  const payload = pendingImportPreview;
+  const mode = payload.allowReplace ? $("impPrevMode").value : "merge";
+  pendingImportPreview = null;
+  closeModal("importPreviewModal");
+
+  if (payload.kind === "bulkText") {
+    let count = 0;
+    payload.items.forEach(item => {
+      let c = state.customers.find(x => normAr(x.name) === normAr(item.name));
+      if (!c) {
+        c = ensureCustomerSchema({ name: item.name, phone: item.phone, limit: item.limit, tx: [] });
+        if (item.phone) {
+          const sp = splitPhone(item.phone);
+          if (sp.cc === "970") c.phone2 = buildFullPhone("972", sp.num);
+        }
+        state.customers.push(c);
+      } else if (item.phone) {
+        c.phone = item.phone;
+      }
+      if (item.amount > 0) {
+        c.tx.push({ id: uid("t"), type: "debt", amount: item.amount, note: "استيراد قائمة", date: todayStr(), time: "", due: "", by: state.settings.deviceUser || "", ts: Date.now(), updatedAt: Date.now() });
+      }
+      if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
+      count++;
+    });
+    saveState();
+    flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+    $("bulkText").value = "";
+    renderAll();
+    showToast(`✅ تم استيراد ${count} سجل بنجاح`);
+    return;
+  }
+
+  if (payload.kind === "excel") {
+    const list = payload.customers || [];
+    if (mode === "replace") {
+      state.customers = list;
+      state.syncQueue.upserts = {};
+      list.forEach(c => { if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now(); });
+    } else {
+      list.forEach(incoming => {
+        const existing = state.customers.find(x => normAr(x.name) === normAr(incoming.name));
+        if (!existing) {
+          state.customers.push(incoming);
+          if (incoming.shareEnabled) state.syncQueue.upserts[incoming.id] = Date.now();
+        } else {
+          if (incoming.phone && !existing.phone) existing.phone = incoming.phone;
+          if (incoming.phone2 && !existing.phone2) existing.phone2 = incoming.phone2;
+          if (incoming.limit > 0 && !existing.limit) existing.limit = incoming.limit;
+          incoming.tx.forEach(t => {
+            const dup = existing.tx.some(et => et.date === t.date && et.type === t.type && et.amount === t.amount && (et.note || "") === (t.note || ""));
+            if (!dup) existing.tx.push(t);
+          });
+          if (existing.shareEnabled) state.syncQueue.upserts[existing.id] = Date.now();
+        }
+      });
+    }
+    saveState();
+    renderAll();
+    showToast(`✅ تم استيراد ${list.length} زبون بنجاح (${mode === "replace" ? "استبدال" : "دمج"})`);
+    flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+  }
+}
+
 function importBulkText() {
-  const txt = $("bulkText").value.trim();
-  if (!txt) return;
-  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  let count = 0;
+  const el = $("bulkText");
+  const normalizedTxt = toEnglishDigits(el.value).trim();
+  el.value = normalizedTxt;
+  if (!normalizedTxt) return showToast("⚠️ اكتب قائمة الأسماء والمبالغ أولاً");
+  const lines = normalizedTxt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const items = [];
+  let skipped = 0;
+
   lines.forEach(line => {
+    const cleanLine = toEnglishDigits(line).trim();
     let name = "", phone = "", amount = 0, limit = state.settings.defLimit || 0;
-    if (line.includes("|")) {
-      const p = line.split("|").map(x => x.trim());
+    if (cleanLine.includes("|")) {
+      const p = cleanLine.split("|").map(x => x.trim());
       name = p[0] || "";
       phone = p[1] || "";
       amount = parseFloat(p[2]) || 0;
       if (p[3]) limit = parseFloat(p[3]) || limit;
     } else {
-      const m = line.match(/(\d+(?:\.\d+)?)\s*$/);
-      name = m ? line.slice(0, m.index).trim() : line;
+      const m = cleanLine.match(/(\d+(?:\.\d+)?)\s*$/);
+      name = m ? cleanLine.slice(0, m.index).trim() : cleanLine;
       amount = m ? parseFloat(m[1]) : 0;
     }
-    if (!name) return;
-    let c = state.customers.find(x => normAr(x.name) === normAr(name));
+    if (!name) { skipped++; return; }
     const sp = splitPhone(phone);
     const full1 = buildFullPhone(sp.cc, sp.num);
-    if (!c) {
-      c = ensureCustomerSchema({ name, phone: full1, limit, tx: [] });
-      if (full1 && sp.cc === "970") c.phone2 = buildFullPhone("972", sp.num);
-      state.customers.push(c);
-    } else if (full1) {
-      c.phone = full1;
-    }
-    if (amount > 0) {
-      c.tx.push({ id: uid("t"), type: "debt", amount, note: "استيراد قائمة", date: todayStr(), time: "", due: "", ts: Date.now() });
-    }
-    if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
-    count++;
+    const exists = state.customers.some(x => normAr(x.name) === normAr(name));
+    items.push({ name, phone: full1, amount: Math.max(0, amount), limit, isNew: !exists });
   });
-  saveState();
-  flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
-  $("bulkText").value = "";
-  renderAll();
-  showToast(`✅ تم استيراد ${count} سجل بنجاح`);
+
+  if (!items.length) return showToast("⚠️ لم يتم العثور على أسماء صالحة للاستيراد");
+  openImportPreviewModal({
+    kind: "bulkText",
+    title: "👁️ معاينة استيراد القائمة النصية",
+    items,
+    skippedCount: skipped,
+    allowReplace: false,
+    defaultMode: "merge"
+  });
 }
 
 /* ==================== Settings Page ==================== */
@@ -5654,15 +6202,211 @@ function renderSettingsPage() {
   $("setBackupDays").value = String(state.settings.backupRemindDays != null ? state.settings.backupRemindDays : 7);
   $("setBackupTxCount").value = String(state.settings.backupRemindTx != null ? state.settings.backupRemindTx : 50);
   $("backupTxCounterLbl").textContent = `عدد الحركات منذ آخر نسخة احتياطية: ${state.settings.txSinceBackup || 0}`;
-  $("setCurrency").value = state.settings.cur || "₪";
+  $("setCurrency").value = "₪";
   $("setShopPhone").value = state.settings.shopPhone || "";
   $("setShopAddress").value = state.settings.shopAddress || "";
   renderThemeSwatches("themeSwatches", state.settings.themeColor || "#0f766e", setThemeColor);
   updateCloudMetaUI();
   updateBiometricUI();
+  updateAutoLockUI();
+  updateAutoUpdateUI();
   renderSettingsSubCard();
   updateVersionLabelUI();
   updateSyncBadge();
+}
+
+function getCustomerSyncMeta(c) {
+  const dbConfigured = !!getCleanRtdbUrl();
+  const isDelPending = !!(c.shareToken && state.syncQueue.deletes && state.syncQueue.deletes[c.shareToken]);
+  if (!c.shareEnabled) {
+    if (isDelPending) return { cls: "b-warn", label: "⏳ بانتظار الإيقاف", title: "الرابط موقوف محلياً وبانتظار الإنترنت لحذفه من السحابة" };
+    return { cls: "b-mu", label: "🔴 رابط موقوف", title: "رابط بوابة الزبون موقوف" };
+  }
+  if (!dbConfigured) return { cls: "b-warn", label: "🟡 غير مربوط", title: "لم يتم ضبط قاعدة المزامنة" };
+  if (state.syncQueue.upserts && state.syncQueue.upserts[c.id]) {
+    return { cls: "b-warn", label: "⏳ بانتظار المزامنة", title: "توجد تعديلات محلية بانتظار الرفع إلى السحابة" };
+  }
+  if (c.lastSyncedAt) {
+    const dt = new Date(c.lastSyncedAt).toLocaleString("en-GB");
+    return { cls: "b-info", label: "☁️ متزامن", title: `متزامن ومحدّث بتاريخ: ${dt}` };
+  }
+  return { cls: "b-warn", label: "🟡 غير متزامن", title: "لم تتم مزامنة صفحة هذا الزبون بعد" };
+}
+
+/* ==================== Bulk Portal Links Management ==================== */
+let bplSelectedIds = new Set();
+
+function openBulkPortalLinksModal() {
+  bplSelectedIds = new Set();
+  $("bplSearchInput").value = "";
+  renderBulkPortalLinksModal();
+  openModal("bulkPortalLinksModal");
+}
+
+function getFilteredBplCustomers() {
+  const qNorm = normAr($("bplSearchInput").value || "");
+  return state.customers
+    .filter(c => !qNorm || normAr(c.name).includes(qNorm))
+    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}
+
+function renderBulkPortalLinksModal() {
+  const total = state.customers.length;
+  const enabledCnt = state.customers.filter(c => c.shareEnabled).length;
+  const disabledCnt = total - enabledCnt;
+  $("bplStatsBar").innerHTML = `<span>📊 الإجمالي: <b>${total}</b></span><span class="pos">🟢 مفعّل: <b>${enabledCnt}</b></span><span class="neg">🔴 موقوف: <b>${disabledCnt}</b></span>`;
+
+  const list = getFilteredBplCustomers();
+  const box = $("bplCheckList");
+  if (!list.length) {
+    box.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لا يوجد زبائن لعرضهم.</p>`;
+  } else {
+    box.innerHTML = list.map(c => {
+      const sm = getCustomerSyncMeta(c);
+      return `
+        <div class="bulk-check-item">
+          <label class="bulk-check-left">
+            <input type="checkbox" data-bplid="${c.id}" ${bplSelectedIds.has(c.id) ? "checked" : ""} onchange="toggleBplItem('${c.id}', this.checked)" />
+            <div>
+              <b>${esc(c.name)}</b>
+              <div class="badges-row" style="margin-top:2px;">
+                <span class="badge ${c.shareEnabled ? "b-pos" : "b-neg"}">${c.shareEnabled ? "🟢 الرابط مفعّل" : "🔴 الرابط موقوف"}</span>
+                <span class="badge ${sm.cls}">${sm.label}</span>
+              </div>
+            </div>
+          </label>
+        </div>
+      `;
+    }).join("");
+  }
+  $("bplSelectedCount").textContent = `المحدد: ${bplSelectedIds.size}`;
+}
+
+function toggleBplItem(id, checked) {
+  if (checked) bplSelectedIds.add(id);
+  else bplSelectedIds.delete(id);
+  $("bplSelectedCount").textContent = `المحدد: ${bplSelectedIds.size}`;
+}
+
+function toggleBplSelectAll() {
+  const list = getFilteredBplCustomers();
+  if (bplSelectedIds.size === list.length && list.length > 0) bplSelectedIds.clear();
+  else list.forEach(c => bplSelectedIds.add(c.id));
+  renderBulkPortalLinksModal();
+}
+
+function applyPortalEnableStateToList(custs, enable) {
+  if (!custs.length) return showToast("⚠️ لا يوجد زبائن محددون");
+  custs.forEach(c => {
+    c.shareEnabled = !!enable;
+    if (enable) {
+      if (c.shareToken && state.syncQueue.deletes) delete state.syncQueue.deletes[c.shareToken];
+      state.syncQueue.upserts[c.id] = Date.now();
+    } else {
+      if (state.syncQueue.upserts) delete state.syncQueue.upserts[c.id];
+      c.lastSyncedAt = null;
+      if (c.shareToken) {
+        state.syncQueue.deletes = state.syncQueue.deletes || {};
+        state.syncQueue.deletes[c.shareToken] = Date.now();
+      }
+    }
+  });
+  saveState(null);
+  renderAll();
+  renderBulkPortalLinksModal();
+  flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+  showToast(enable
+    ? `✅ تم تفعيل روابط ${custs.length} زبون وجاري المزامنة`
+    : `⏸️ تم تعطيل روابط ${custs.length} زبون وجاري حذفها من السحابة`);
+}
+
+function bulkSetAllPortals(enable) {
+  if (!state.customers.length) return showToast("لا يوجد زبائن حالياً");
+  uiDialog({
+    title: enable ? "▶️ تفعيل جميع روابط الزبائن" : "⏸️ تعطيل جميع روابط الزبائن",
+    msg: enable
+      ? `سيتم تفعيل روابط بوابة الحساب لجميع الزبائن (${state.customers.length} زبون) ومزامنتها مع Firebase. متابعة؟`
+      : `سيتم تعطيل روابط بوابة الحساب لجميع الزبائن (${state.customers.length} زبون) وإغلاقها عنهم عند اتصال الإنترنت. متابعة؟`,
+    okText: enable ? "نعم، تفعيل الكل" : "نعم، تعطيل الكل",
+    cancelText: "إلغاء",
+    onOk: () => applyPortalEnableStateToList(state.customers, enable)
+  });
+}
+
+function applyBulkPortalSelection(enable) {
+  const custs = Array.from(bplSelectedIds).map(id => state.customers.find(x => x.id === id)).filter(Boolean);
+  if (!custs.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل");
+  applyPortalEnableStateToList(custs, enable);
+}
+
+/* ==================== Auto-Lock After Inactivity ==================== */
+let lastUserActivityAt = Date.now();
+function markUserActivity() { lastUserActivityAt = Date.now(); }
+["pointerdown", "keydown", "touchstart", "scroll"].forEach(ev => {
+  window.addEventListener(ev, markUserActivity, { passive: true });
+});
+
+function updateAutoLockUI() {
+  const sel = $("setAutoLockMin");
+  const hint = $("autoLockHint");
+  if (!sel) return;
+  sel.value = String(Number(state.settings.autoLockMinutes) || 0);
+  if (hint) {
+    if (!state.settings.pin) {
+      hint.textContent = "⚠️ فعّل رمز PIN بالأعلى أولاً ليبدأ عمل القفل التلقائي عند الخمول.";
+    } else if (Number(state.settings.autoLockMinutes) > 0) {
+      hint.textContent = `✅ سيُقفل الدفتر تلقائياً بعد ${state.settings.autoLockMinutes} دقيقة من عدم التفاعل.`;
+    } else {
+      hint.textContent = "القفل التلقائي معطّل حالياً.";
+    }
+  }
+}
+
+function saveAutoLockSetting() {
+  state.settings.autoLockMinutes = parseInt($("setAutoLockMin").value, 10) || 0;
+  markUserActivity();
+  saveState();
+  updateAutoLockUI();
+  if (state.settings.autoLockMinutes > 0 && !state.settings.pin) {
+    showToast("⚠️ تم الحفظ — لا تنسَ تعيين رمز PIN ليعمل القفل التلقائي");
+  } else {
+    showToast(state.settings.autoLockMinutes > 0
+      ? `⏱️ تم تفعيل القفل التلقائي بعد ${state.settings.autoLockMinutes} دقيقة`
+      : "تم إيقاف القفل التلقائي");
+  }
+}
+
+function checkAutoLockIdle() {
+  const mins = Number(state.settings.autoLockMinutes) || 0;
+  if (!mins || !state.settings.pin || portalMode) return false;
+  if (document.body.classList.contains("sub-locked")) return false;
+  if (!$("lockScreen").hidden) return false;
+  if (Date.now() - lastUserActivityAt >= mins * 60000) {
+    lockApp();
+    showToast("🔒 تم قفل الدفتر تلقائياً بعد مدة الخمول");
+    return true;
+  }
+  return false;
+}
+
+setInterval(() => { checkAutoLockIdle(); }, 10000);
+
+function updateAutoUpdateUI() {
+  const cb = $("setAutoCheckUpdates");
+  if (cb) cb.checked = state.settings.autoCheckUpdates !== false;
+  const lbl = $("lastUpdateCheckLbl");
+  if (lbl) {
+    lbl.textContent = state.settings.lastUpdateCheckAt
+      ? `آخر فحص تلقائي للتحديثات: ${new Date(state.settings.lastUpdateCheckAt).toLocaleString("en-GB")}`
+      : "";
+  }
+}
+
+function saveAutoUpdateSetting() {
+  state.settings.autoCheckUpdates = $("setAutoCheckUpdates").checked;
+  saveState();
+  updateAutoUpdateUI();
+  showToast(state.settings.autoCheckUpdates ? "✅ تم تفعيل الفحص التلقائي للتحديثات عند الفتح" : "تم إيقاف الفحص التلقائي للتحديثات");
 }
 
 function saveGeneralSettings() {
@@ -5702,6 +6446,7 @@ function configurePin() {
         state._lockedVault = null;
         saveState();
         updateHeader();
+        updateAutoLockUI();
         showToast("🔓 تم إلغاء رمز القفل");
       }
     });
@@ -5725,7 +6470,9 @@ function configurePin() {
         state.settings.pin = hashPin(clean);
         state._lockedVault = null;
         saveState();
+        markUserActivity();
         updateHeader();
+        updateAutoLockUI();
         showToast("🔒 تم تفعيل قفل PIN وتشفير البيانات محلياً");
       }
     });
@@ -5772,6 +6519,7 @@ async function tryUnlock() {
       runtimePinCryptoKey = await deriveLocalPinKey(v, b64ToBytes(state.settings.pinSalt));
       persistEncryptedStorageAsync();
     }
+    markUserActivity();
     $("lockScreen").hidden = true;
     document.body.classList.remove("privacy-blur");
     renderAll();
@@ -6134,23 +6882,23 @@ function rowsToCustomers(rows) {
 
     let amount, phone1, phone2, typeTxt, date, due, note, limit, wa1, wa2, token;
     if (isLegacy8) {
-      amount = parseFloat(String(r[1] || "").replace(/,/g, ""));
+      amount = parseFloat(toEnglishDigits(r[1] || "").replace(/,/g, ""));
       phone1 = String(r[2] || "").trim();
       phone2 = "";
       typeTxt = String(r[3] || "").trim();
       date = String(r[4] || "").trim() || todayStr();
       due = String(r[5] || "").trim();
       note = String(r[6] || "").trim();
-      limit = parseFloat(String(r[7] || "").replace(/,/g, "")) || 0;
+      limit = parseFloat(toEnglishDigits(r[7] || "").replace(/,/g, "")) || 0;
       wa1 = ""; wa2 = ""; token = "";
     } else {
-      amount = parseFloat(String(r[1] || "").replace(/,/g, ""));
+      amount = parseFloat(toEnglishDigits(r[1] || "").replace(/,/g, ""));
       phone1 = String(r[2] || "").trim();
       phone2 = String(r[3] || "").trim();
       typeTxt = String(r[4] || "").trim();
       date = String(r[5] || "").trim() || todayStr();
       note = String(r[6] || "").trim();
-      limit = parseFloat(String(r[7] || "").replace(/,/g, "")) || 0;
+      limit = parseFloat(toEnglishDigits(r[7] || "").replace(/,/g, "")) || 0;
       wa1 = r[9] === "نعم" ? "yes" : r[9] === "لا" ? "no" : "";
       wa2 = r[10] === "نعم" ? "yes" : r[10] === "لا" ? "no" : "";
       token = String(r[11] || "").trim();
@@ -6196,20 +6944,20 @@ async function handleExcelImport(e) {
     }
     const list = rowsToCustomers(rows);
     if (!list.length) throw new Error("Empty");
-    uiDialog({
-      title: "استعادة من ملف Excel",
-      msg: `تم العثور على ${list.length} زبون في الملف. هل تريد استبدال البيانات الحالية؟`,
-      okText: "نعم، استعادة",
-      cancelText: "إلغاء",
-      onOk: () => {
-        state.customers = list;
-        state.syncQueue.upserts = {};
-        list.forEach(c => { if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now(); });
-        saveState();
-        renderAll();
-        showToast(`✅ تمت استعادة ${list.length} زبون بنجاح`);
-        flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
-      }
+    const previewItems = list.map(c => ({
+      name: c.name,
+      phone: c.phone,
+      amount: calcBalance(c),
+      isNew: !state.customers.some(x => normAr(x.name) === normAr(c.name))
+    }));
+    openImportPreviewModal({
+      kind: "excel",
+      title: `👁️ معاينة ملف Excel (${file.name})`,
+      items: previewItems,
+      customers: list,
+      skippedCount: 0,
+      allowReplace: true,
+      defaultMode: "replace"
     });
   } catch (err) {
     showToast("⚠️ تعذر قراءة الملف. تأكد أنه ملف Excel (.xlsx) أو CSV صالح");
@@ -6600,6 +7348,7 @@ async function restoreEncryptedCloudBackup() {
           state.settings = Object.assign({}, state.settings, data.settings);
           state.settings.rtdbUrl = keepRtdb || DEFAULT_RTDB_URL;
           state.settings.siteBaseUrl = keepSite || DEFAULT_SITE_BASE_URL;
+          state.settings.cur = "₪";
           state.settings.tpl = Object.assign({}, DEFAULT_TPL, data.settings.tpl || {});
         }
         state.deletedCustIds = data.deletedCustIds || {};
@@ -6916,7 +7665,7 @@ function setThemeColor(hex) {
 }
 
 function saveBrandingSettings() {
-  state.settings.cur = $("setCurrency").value || "₪";
+  state.settings.cur = "₪";
   state.settings.shopPhone = $("setShopPhone").value.trim();
   state.settings.shopAddress = $("setShopAddress").value.trim();
   saveState();
@@ -6959,7 +7708,7 @@ function clearShopLogo() {
 let obSelectedColor = "#0f766e";
 function openOnboardingWizard() {
   $("obShopName").value = state.settings.shopName || "";
-  $("obCurrency").value = state.settings.cur || "₪";
+  $("obCurrency").value = "₪";
   $("obShopPhone").value = state.settings.shopPhone || "";
   obSelectedColor = state.settings.themeColor || "#0f766e";
   function pickObColor(hex) {
@@ -6975,7 +7724,7 @@ function finishOnboarding(skipped) {
   if (!skipped) {
     const nm = $("obShopName").value.trim();
     if (nm) state.settings.shopName = nm;
-    state.settings.cur = $("obCurrency").value || "₪";
+    state.settings.cur = "₪";
     state.settings.shopPhone = $("obShopPhone").value.trim();
     state.settings.themeColor = obSelectedColor;
   }
@@ -7508,8 +8257,15 @@ function updateVersionLabelUI() {
     : "نسخة الويب (تتحدث تلقائياً)";
 }
 
+function dismissAppUpdateBanner(code) {
+  $("appUpdateBanner").hidden = true;
+  state.settings.dismissedUpdateCode = Number(code) || 0;
+  saveState(null, true);
+}
+
 async function checkAppUpdates(manual = false) {
   updateVersionLabelUI();
+  if (!manual && state.settings.autoCheckUpdates === false) return;
   const v = getInstalledApkVersion();
   if (!v.isApk) {
     if (manual) showToast("✅ أنت تستخدم نسخة الويب المحدّثة تلقائياً");
@@ -7527,6 +8283,10 @@ async function checkAppUpdates(manual = false) {
       return;
     }
     const rel = await res.json();
+    state.settings.lastUpdateCheckAt = Date.now();
+    saveState(null, true);
+    updateAutoUpdateUI();
+
     const combined = `${rel.name || ""} ${rel.body || ""}`;
     const mCode = combined.match(/BUILD_CODE:(\d+)/) || combined.match(/v1\.0\.(\d+)/);
     const remoteCode = mCode ? parseInt(mCode[1], 10) : 0;
@@ -7534,6 +8294,7 @@ async function checkAppUpdates(manual = false) {
     const dlUrl = (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : UPDATE_APK_URL;
 
     if (remoteCode > v.code) {
+      if (!manual && Number(state.settings.dismissedUpdateCode) === remoteCode) return;
       const banner = $("appUpdateBanner");
       if (banner) {
         banner.hidden = false;
@@ -7541,7 +8302,7 @@ async function checkAppUpdates(manual = false) {
           <div style="font-weight:800; margin-bottom:6px;">🆕 يتوفر تحديث جديد للتطبيق (v1.0.${remoteCode}) — تُحفظ جميع بياناتك عند التحديث!</div>
           <div class="row" style="flex-wrap:wrap;">
             <button class="btn btn-success btn-xs" onclick="downloadAppUpdateNow('${esc(dlUrl)}')">⬇️ تنزيل التحديث الآن</button>
-            <button class="btn btn-outline btn-xs" onclick="$('appUpdateBanner').hidden=true">لاحقاً</button>
+            <button class="btn btn-outline btn-xs" onclick="dismissAppUpdateBanner(${remoteCode})">لاحقاً</button>
           </div>
         `;
       }
