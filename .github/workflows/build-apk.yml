@@ -41,6 +41,55 @@ jobs:
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/values
           cp index.html app/src/main/assets/index.html
+          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
+          python3 - << 'PYEOF'
+          import struct, zlib, math
+
+          def write_png(path, size):
+              rows = []
+              cx = size / 2.0
+              r_bg = size * 0.22
+              for y in range(size):
+                  row = bytearray([0])
+                  for x in range(size):
+                      # Rounded square background (#0f766e -> #115e59)
+                      nx, ny = x + 0.5, y + 0.5
+                      dx = max(0.0, abs(nx - cx) - (cx - r_bg))
+                      dy = max(0.0, abs(ny - cx) - (cx - r_bg))
+                      in_bg = (dx*dx + dy*dy) <= (r_bg * r_bg)
+                      if not in_bg:
+                          row.extend((0, 0, 0, 0))
+                          continue
+                      t = y / float(size)
+                      R, G, B, A = int(15 + (17 - 15)*t), int(118 + (94 - 118)*t), int(110 + (89 - 110)*t), 255
+                      # Notebook cover (gold/amber)
+                      bx0, bx1 = size * 0.24, size * 0.78
+                      by0, by1 = size * 0.17, size * 0.83
+                      if bx0 <= nx <= bx1 and by0 <= ny <= by1:
+                          if ny >= by1 - size * 0.055:
+                              R, G, B = 248, 250, 252  # bottom white page edge
+                          elif nx <= bx0 + size * 0.07:
+                              R, G, B = 217, 119, 6    # spine
+                          else:
+                              R, G, B = 245, 185, 58   # notebook yellow-gold
+                      # Spiral rings on left
+                      for i in range(6):
+                          ry = size * (0.24 + i * 0.10)
+                          if size * 0.17 <= nx <= size * 0.28 and abs(ny - ry) <= size * 0.022:
+                              R, G, B = 226, 232, 240
+                      row.extend((R, G, B, A))
+                  rows.append(bytes(row))
+              raw = b"".join(rows)
+              def chunk(tag, data):
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+              with open(path, "wb") as f:
+                  f.write(png)
+
+          for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+              write_png(f"app/src/main/res/{folder}/ic_launcher.png", sz)
+          PYEOF
 
           cat > settings.gradle << 'EOF'
           rootProject.name = "DaftarAlduyun"
@@ -93,9 +142,11 @@ jobs:
                   versionName "1.0.${BUILD_NUM}"
               }
 
+              def hasReleaseKey = (System.getenv("KEYSTORE_BASE64") ?: "").trim().length() > 0 && file("release.keystore").exists()
+
               signingConfigs {
                   release {
-                      if (System.getenv("KEYSTORE_BASE64") != null) {
+                      if (hasReleaseKey) {
                           storeFile file("release.keystore")
                           storePassword System.getenv("KEYSTORE_PASSWORD")
                           keyAlias System.getenv("KEY_ALIAS")
@@ -109,9 +160,7 @@ jobs:
                       minifyEnabled true
                       shrinkResources true
                       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-                      if (System.getenv("KEYSTORE_BASE64") != null) {
-                          signingConfig signingConfigs.release
-                      }
+                      signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
                   }
               }
 
@@ -144,6 +193,8 @@ jobs:
                   android:allowBackup="false"
                   android:fullBackupContent="false"
                   android:usesCleartextTraffic="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
                   android:label="@string/app_name"
                   android:theme="@style/Theme.AppCompat.Light.NoActionBar">
                   <activity
