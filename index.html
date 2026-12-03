@@ -3585,6 +3585,9 @@ async function syncAllPortalsNow() {
 
 window.addEventListener("online", () => {
   updateSyncBadge();
+  if (portalMode !== "public") {
+    setTimeout(() => syncRemoteSubscriptionStatus(false), 600);
+  }
   const pending = getPendingSyncCount();
   const hasDb = !!getCleanRtdbUrl();
   if (syncOnlineDelayTimer) clearTimeout(syncOnlineDelayTimer);
@@ -7902,6 +7905,9 @@ function getSubscriptionEvaluation(nowMs = Date.now()) {
   if (!sub.activatedAt || !sub.expiresAt || sub.status === "unpaid") {
     return { allowed: false, reason: "unpaid", daysLeft: 0 };
   }
+  if (sub.status === "deleted") {
+    return { allowed: false, reason: "deleted", daysLeft: 0 };
+  }
   if (sub.status === "revoked") {
     return { allowed: false, reason: "revoked", daysLeft: 0 };
   }
@@ -7951,6 +7957,12 @@ function showSubscriptionLockScreen(reason) {
     $("subActivateBtn").textContent = "🔓 تجديد الاشتراك وفتح بياناتي";
     $("subExpiryMeta").hidden = false;
     $("subExpiryMeta").textContent = `تاريخ الانتهاء: ${new Date(sub.expiresAt).toLocaleDateString("en-GB")} • عدد الزبائن المحفوظين بأمان: ${state.customers.length}`;
+  } else if (reason === "deleted") {
+    $("subIcon").textContent = "🚫";
+    $("subTitle").textContent = "تم إلغاء وحذف الاشتراك";
+    $("subDesc").textContent = "تم حذف اشتراك هذا الجهاز نهائياً من قِبل الإدارة. لإعادة الدخول إلى البرنامج وبياناتك المحفوظة، تواصل مع مزوّد التطبيق للحصول على كود اشتراك جديد.";
+    $("subActivateBtn").textContent = "✅ تفعيل كود اشتراك جديد";
+    $("subExpiryMeta").hidden = true;
   } else if (reason === "revoked") {
     $("subIcon").textContent = "🚫";
     $("subTitle").textContent = "تم إيقاف الاشتراك مؤقتاً";
@@ -7971,7 +7983,7 @@ function showSubscriptionLockScreen(reason) {
     $("subExpiryMeta").hidden = true;
   }
 
-  const trialAlreadyUsed = !!(sub.trialUsed || sub.lastCode === "TRIAL-3D");
+  const trialAlreadyUsed = !!(sub.trialUsed || sub.lastCode === "TRIAL-3D" || reason === "deleted" || reason === "revoked");
   if ($("subTrialEmailInput")) $("subTrialEmailInput").value = sub.email || "";
   if ($("subTrialFormWrap")) $("subTrialFormWrap").hidden = trialAlreadyUsed;
   if ($("subTrialUsedNotice")) $("subTrialUsedNotice").hidden = !trialAlreadyUsed;
@@ -8057,9 +8069,10 @@ async function redeemCodeOnline(rawCode) {
   }
 
   // Record active device in Firebase BEFORE deleting code so RTDB rules can verify code existence
+  let actPutRes;
   try {
     const authObj = await claimShopOwnerUid(db);
-    await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, {
+    actPutRes = await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -8081,7 +8094,12 @@ async function redeemCodeOnline(rawCode) {
         updatedAt: serverNow
       })
     }, 10000);
-  } catch (_) {}
+  } catch (_) {
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
+  }
+  if (!actPutRes || !actPutRes.ok) {
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v4.json)" };
+  }
 
   // Immediately delete the code from Firebase so it disappears permanently and cannot be reused
   let delRes;
@@ -8176,8 +8194,8 @@ async function startEmailFreeTrialOnline(rawEmail) {
   if (state.subscription && (state.subscription.trialUsed || state.subscription.lastCode === "TRIAL-3D")) {
     return { ok: false, msg: "⚠️ تم استخدام التجربة المجانية مسبقاً على هذا الجهاز — يرجى إدخال كود تفعيل" };
   }
-  if (state.subscription && state.subscription.status === "revoked") {
-    return { ok: false, msg: "🚫 هذا الجهاز موقوف مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة للتفعيل" };
+  if (state.subscription && (state.subscription.status === "revoked" || state.subscription.status === "deleted")) {
+    return { ok: false, msg: "🚫 هذا الجهاز موقوف أو محذوف اشتراكه من قِبل الإدارة — تواصل مع مروان ابوعودة للحصول على كود تفعيل" };
   }
   const db = getLicenseDbUrl();
   if (!db) {
@@ -8360,6 +8378,28 @@ async function syncRemoteSubscriptionStatus(manual = false) {
     const serverNow = parseServerNowFromRes(res);
     const remote = await res.json();
 
+    // If admin permanently deleted this device from licenses/active, lock immediately!
+    if (remote === null) {
+      if (state.subscription && (state.subscription.status === "active" || state.subscription.activatedAt > 0)) {
+        state.subscription.status = "deleted";
+        state.subscription.activatedAt = 0;
+        state.subscription.expiresAt = 0;
+        state.subscription.days = 0;
+        state.subscription.planLabel = "";
+        state.subscription.sig = "";
+        state.subscription.trialUsed = true;
+        state.subscription.lastSeenAt = serverNow;
+        saveState(null, true);
+        showSubscriptionLockScreen("deleted");
+        if (manual) showToast("🚫 تم حذف اشتراك هذا الجهاز نهائياً من قِبل الإدارة");
+        return false;
+      }
+      if (manual) {
+        $("subErr").textContent = "لا يوجد اشتراك فعّال لهذا الجهاز في الخادم — أدخل كود تفعيل جديد.";
+      }
+      return false;
+    }
+
     // Update lastSeenAt using real server time if subscription is active
     if (remote && remote.status === "revoked") {
       state.subscription.status = "revoked";
@@ -8498,12 +8538,14 @@ function openEarlyRenewalDialog() {
   });
 }
 
-// Continuous background check every 60 seconds so app locks automatically the moment subscription expires
+// Continuous background check every 30 seconds so app locks automatically on expiry, revocation, or deletion
 setInterval(() => {
   if (portalMode !== "public") {
-    enforceSubscriptionGate();
+    if (enforceSubscriptionGate() && navigator.onLine && !document.hidden) {
+      syncRemoteSubscriptionStatus(false);
+    }
   }
-}, 60000);
+}, 30000);
 
 /* ==================== 6. Smart Android Back Button & Splash Hide ==================== */
 window.__handleAndroidBack = function() {
@@ -8684,7 +8726,7 @@ function downloadAppUpdateNow(url) {
   updateSyncBadge();
   flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
   if (navigator.onLine) {
-    setTimeout(() => syncRemoteSubscriptionStatus(false), 900);
+    setTimeout(() => syncRemoteSubscriptionStatus(false), 150);
     setTimeout(() => checkAppUpdates(false), 2200);
   }
   if (state.settings.multiDeviceAuto && navigator.onLine) {
