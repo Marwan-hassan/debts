@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -1851,7 +1851,7 @@
       <div id="backupStatusBanner" style="padding:9px 11px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-bottom:10px;"></div>
       <button class="btn btn-success" style="width:100%; margin-bottom:8px;" onclick="exportExcelXlsx('backup')">💾 نسخة احتياطية (Excel)</button>
       <button class="btn btn-outline" style="width:100%;" onclick="document.getElementById('excelImportInput').click()">⬆️ استعادة من نسخة Excel (.xlsx أو .csv)</button>
-      <input id="excelImportInput" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden onchange="handleExcelImport(event)" />
+      <input id="excelImportInput" type="file" accept="*/*" hidden onchange="handleExcelImport(event)" />
     </div>
 
 
@@ -5068,10 +5068,7 @@ function downloadStatementPng(customPayload = null) {
     y += rowH;
   }
 
-  const a = document.createElement("a");
-  a.download = `كشف_حساب_${name}_${todayStr()}.png`;
-  a.href = canvas.toDataURL("image/png");
-  a.click();
+  canvas.toBlob(b => { if (b) triggerSmartFileDownload(b, `كشف_حساب_${name}_${todayStr()}.png`, "image/png"); }, "image/png");
   showToast("🖼️ تم حفظ كشف الحساب كصورة PNG");
 }
 
@@ -5918,10 +5915,7 @@ function downloadQrCardPng() {
   const c = state.customers.find(x => x.id === qrCustomerId);
   if (!c) return;
   const cv = buildQrCardCanvas(c);
-  const a = document.createElement("a");
-  a.download = `QR_${c.name}.png`;
-  a.href = cv.toDataURL("image/png");
-  a.click();
+  cv.toBlob(b => { if (b) triggerSmartFileDownload(b, `QR_${c.name}.png`, "image/png"); }, "image/png");
   showToast("🖼️ تم حفظ بطاقة QR كصورة PNG");
 }
 
@@ -6764,6 +6758,35 @@ function buildXlsxBlob(rows) {
   ]);
 }
 
+function triggerSmartFileDownload(blob, fileName, mimeType) {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64File === "function") {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        const b64 = res.includes(",") ? res.split(",")[1] : res;
+        const ok = window.AndroidBridge.saveBase64File(fileName, mimeType || "application/octet-stream", b64);
+        if (ok) {
+          showToast(`📁 تم حفظ الملف في مجلد التنزيلات: ${fileName}`);
+        } else {
+          fallbackBrowserDownload(blob, fileName);
+        }
+      };
+      reader.readAsDataURL(blob);
+      return;
+    }
+  } catch (_) {}
+  fallbackBrowserDownload(blob, fileName);
+}
+
+function fallbackBrowserDownload(blob, fileName) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 function exportExcelXlsx(kind) {
   const header = [
     "اسم الزبون", "المبلغ", "رقم الجوال 1", "رقم الجوال 2",
@@ -6790,11 +6813,8 @@ function exportExcelXlsx(kind) {
   });
 
   const blob = buildXlsxBlob(rows);
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = (kind === "backup" ? "نسخة_احتياطية_الديون_" : "تقرير_الديون_المرتب_") + todayStr() + ".xlsx";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const fileName = (kind === "backup" ? "نسخة_احتياطية_الديون_" : "تقرير_الديون_المرتب_") + todayStr() + ".xlsx";
+  triggerSmartFileDownload(blob, fileName, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
   state.settings.lastBackupAt = Date.now();
   state.settings.txSinceBackup = 0;
@@ -6868,6 +6888,7 @@ function parseXlsxRows(zipMap) {
       let val = "";
       if (t === "s") val = shared[parseInt(c.querySelector("v")?.textContent || "0", 10)] || "";
       else if (t === "inlineStr") val = Array.from(c.querySelectorAll("t")).map(n => n.textContent).join("");
+      else if (t === "str") val = c.querySelector("v")?.textContent || "";
       else val = c.querySelector("v")?.textContent || "";
       rowArr[idx] = val;
     });
