@@ -1849,10 +1849,7 @@
         <span>💾 النسخ الاحتياطي والمزامنة بملفات Excel (.xlsx)</span>
       </div>
       <div id="backupStatusBanner" style="padding:9px 11px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-bottom:10px;"></div>
-      <div class="grid-2" style="margin-bottom:8px;">
-        <button class="btn btn-success" onclick="exportExcelXlsx('backup')">💾 نسخة احتياطية (Excel)</button>
-        <button class="btn btn-primary" onclick="exportExcelXlsx('report')">📄 تصدير Excel مرتب</button>
-      </div>
+      <button class="btn btn-success" style="width:100%; margin-bottom:8px;" onclick="exportExcelXlsx('backup')">💾 نسخة احتياطية (Excel)</button>
       <button class="btn btn-outline" style="width:100%;" onclick="document.getElementById('excelImportInput').click()">⬆️ استعادة من نسخة Excel (.xlsx أو .csv)</button>
       <input id="excelImportInput" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden onchange="handleExcelImport(event)" />
     </div>
@@ -2896,6 +2893,7 @@ function writeRawStorageSnapshot() {
 }
 
 let fbAuthInFlight = null;
+let lastFbAuthError = "";
 
 async function ensureFirebaseAuth(forceRefresh = false) {
   if (!FIREBASE_WEB_API_KEY) return null;
@@ -2942,6 +2940,7 @@ async function ensureFirebaseAuth(forceRefresh = false) {
         10000
       );
       if (sRes.ok) {
+        lastFbAuthError = "";
         const d = await sRes.json();
         const fresh = {
           uid: d.localId,
@@ -2951,6 +2950,13 @@ async function ensureFirebaseAuth(forceRefresh = false) {
         };
         try { localStorage.setItem(FB_AUTH_CACHE_KEY, JSON.stringify(fresh)); } catch (_) {}
         return fresh;
+      } else {
+        try {
+          const errObj = await sRes.json();
+          lastFbAuthError = (errObj && errObj.error && errObj.error.message) ? errObj.error.message : ("AUTH_" + sRes.status);
+        } catch (_) {
+          lastFbAuthError = "AUTH_" + sRes.status;
+        }
       }
     } catch (_) {}
     return cached;
@@ -4022,6 +4028,9 @@ function saveCustomerForm() {
     if (activeCustomerId === c.id && $("detailModal").classList.contains("open")) {
       renderDetailModal(c.id);
     }
+    if ($("bulkRemModal").classList.contains("open")) {
+      renderBulkReminderModal(false);
+    }
     showToast("✅ تم تحديث بيانات الزبون");
   } else {
     const initAmt = Math.max(0, parseFloat($("fInitial").value) || 0);
@@ -4731,7 +4740,8 @@ function dispatchSingleMessage() {
 
 /* ==================== Bulk Reminder (2 Tabs + Checkboxes + Preserves Custom Message) ==================== */
 function openBulkReminderModal() {
-  bulkCtx.tab = "overdue";
+  const { overdue, limit } = getBulkLists();
+  bulkCtx.tab = (overdue.length === 0 && limit.length > 0) ? "limit" : "overdue";
   bulkCtx.selectedIds = new Set();
   bulkCtx.waQueue = [];
   bulkCtx.waIdx = 0;
@@ -4741,8 +4751,14 @@ function openBulkReminderModal() {
 }
 
 function getBulkLists() {
-  const overdue = state.customers.filter(c => customerStats(c).overdue && (c.phone || c.phone2));
-  const limit = state.customers.filter(c => customerStats(c).limitReached && (c.phone || c.phone2));
+  const byPhoneThenBal = (a, b) => {
+    const ha = (a.phone || a.phone2) ? 1 : 0;
+    const hb = (b.phone || b.phone2) ? 1 : 0;
+    if (hb !== ha) return hb - ha;
+    return calcBalance(b) - calcBalance(a);
+  };
+  const overdue = state.customers.filter(c => customerStats(c).overdue).sort(byPhoneThenBal);
+  const limit = state.customers.filter(c => customerStats(c).limitReached).sort(byPhoneThenBal);
   return { overdue, limit };
 }
 
@@ -4774,24 +4790,34 @@ function renderBulkReminderModal(resetText = false) {
   $("bulkTabLimit").classList.toggle("on", bulkCtx.tab === "limit");
 
   const list = bulkCtx.tab === "overdue" ? overdue : limit;
+  const noPhoneCnt = list.filter(c => !c.phone && !c.phone2).length;
   const box = $("bulkCheckList");
 
   if (!list.length) {
-    box.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لا يوجد زبائن في هذه القائمة لديهم أرقام جوال حالياً.</p>`;
+    box.innerHTML = `<p class="mu" style="text-align:center; padding:16px;">لا يوجد زبائن في هذه القائمة حالياً.</p>`;
   } else {
-    box.innerHTML = list.map(c => {
-      const checked = bulkCtx.selectedIds.has(c.id) ? "checked" : "";
+    const warnHtml = noPhoneCnt > 0
+      ? `<div style="background:var(--warning-bg); border:1px solid var(--warning-border); color:#92400e; border-radius:8px; padding:6px 8px; font-size:0.75rem; font-weight:700; margin:4px 0 6px;">⚠️ يوجد ${noPhoneCnt} زبون بدون رقم جوال — اضغط «➕ إضافة رقم» بجانب الاسم لإضافته وإرسال التذكير له.</div>`
+      : "";
+    box.innerHTML = warnHtml + list.map(c => {
       const phone = getPreferredPhoneForWa(c);
+      const hasPhone = !!phone;
+      if (!hasPhone) bulkCtx.selectedIds.delete(c.id);
+      const checked = (hasPhone && bulkCtx.selectedIds.has(c.id)) ? "checked" : "";
       return `
         <div class="bulk-check-item">
-          <label class="bulk-check-left">
-            <input type="checkbox" data-bid="${c.id}" ${checked} onchange="toggleBulkItem('${c.id}', this.checked)" />
+          <label class="bulk-check-left" style="${hasPhone ? "" : "opacity:0.85;"}">
+            <input type="checkbox" data-bid="${c.id}" ${checked} ${hasPhone ? "" : "disabled"} onchange="toggleBulkItem('${c.id}', this.checked)" />
             <div>
               <b>${esc(c.name)}</b>
-              <div class="mu" style="font-size:0.75rem;">${fmt(calcBalance(c))} • <span dir="ltr">${esc(formatPhonePretty(phone))}</span></div>
+              <div class="mu" style="font-size:0.75rem;">
+                ${fmt(calcBalance(c))} • ${hasPhone ? `<span dir="ltr">${esc(formatPhonePretty(phone))}</span>` : `<span style="color:var(--warning); font-weight:700;">بدون رقم جوال</span>`}
+              </div>
             </div>
           </label>
-          <button class="btn btn-outline btn-xs" onclick="closeModal('bulkRemModal'); openSendMsgModal('${c.id}','reminder')">فردي</button>
+          ${hasPhone
+            ? `<button class="btn btn-outline btn-xs" onclick="closeModal('bulkRemModal'); openSendMsgModal('${c.id}','reminder')">فردي</button>`
+            : `<button class="btn btn-ghost btn-xs" onclick="openCustomerFormModal('${c.id}')">➕ إضافة رقم</button>`}
         </div>
       `;
     }).join("");
@@ -4809,13 +4835,14 @@ function toggleBulkItem(id, checked) {
 
 function toggleSelectAllBulk() {
   const { overdue, limit } = getBulkLists();
-  const list = bulkCtx.tab === "overdue" ? overdue : limit;
+  const list = (bulkCtx.tab === "overdue" ? overdue : limit).filter(c => c.phone || c.phone2);
+  if (!list.length) return showToast("⚠️ أضف أرقام جوال للزبائن أولاً حتى تتمكن من إرسال التذكير لهم");
   if (bulkCtx.selectedIds.size === list.length) {
     bulkCtx.selectedIds.clear();
   } else {
     list.forEach(c => bulkCtx.selectedIds.add(c.id));
   }
-  $("bulkCheckList").querySelectorAll('input[type="checkbox"]').forEach(cb => {
+  $("bulkCheckList").querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach(cb => {
     cb.checked = bulkCtx.selectedIds.has(cb.dataset.bid);
   });
   updateBulkSelectedCount();
@@ -6889,7 +6916,7 @@ function rowsToCustomers(rows) {
       date = String(r[4] || "").trim() || todayStr();
       due = String(r[5] || "").trim();
       note = String(r[6] || "").trim();
-      limit = parseFloat(toEnglishDigits(r[7] || "").replace(/,/g, "")) || 0;
+      limit = (r[7] != null && String(r[7]).trim() !== "") ? (parseFloat(toEnglishDigits(r[7]).replace(/,/g, "")) || 0) : (state.settings.defLimit || 0);
       wa1 = ""; wa2 = ""; token = "";
     } else {
       amount = parseFloat(toEnglishDigits(r[1] || "").replace(/,/g, ""));
@@ -6898,7 +6925,7 @@ function rowsToCustomers(rows) {
       typeTxt = String(r[4] || "").trim();
       date = String(r[5] || "").trim() || todayStr();
       note = String(r[6] || "").trim();
-      limit = parseFloat(toEnglishDigits(r[7] || "").replace(/,/g, "")) || 0;
+      limit = (r[7] != null && String(r[7]).trim() !== "") ? (parseFloat(toEnglishDigits(r[7]).replace(/,/g, "")) || 0) : (state.settings.defLimit || 0);
       wa1 = r[9] === "نعم" ? "yes" : r[9] === "لا" ? "no" : "";
       wa2 = r[10] === "نعم" ? "yes" : r[10] === "لا" ? "no" : "";
       token = String(r[11] || "").trim();
@@ -7314,7 +7341,11 @@ async function uploadEncryptedCloudBackup() {
     showToast(`✅ تم رفع نسخة سحابية مشفّرة (${state.customers.length} زبون)`);
   } catch (err) {
     if (err.message === "NO_WEBCRYPTO") showToast("⚠️ التشفير يعمل على التطبيق أو رابط GitHub (HTTPS)");
-    else showToast("⚠️ فشل الرفع — تأكد من قواعد Firebase لمسار backups/$ws");
+    else if (String(err.message || "").includes("401") || /OPERATION_NOT_ALLOWED|ADMIN_RESTRICTED_OPERATION/i.test(lastFbAuthError)) {
+      showToast("⚠️ خطأ مصادقة (401): فعّل خيار «مجهول / Anonymous» في Firebase Authentication");
+    } else {
+      showToast(`⚠️ فشل الرفع (${err.message || "اتصال"}) — تحقق من الإنترنت وقواعد Firebase`);
+    }
   }
 }
 
@@ -7323,7 +7354,7 @@ async function restoreEncryptedCloudBackup() {
   if (!creds) return;
   try {
     showToast("☁️ جاري جلب النسخة وفك التشفير...");
-    const res = await fetchWithTimeout(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
+    const res = await fbAuthFetch(`${creds.db}/backups/${encodeURIComponent(creds.ws)}.json`, { cache: "no-store" }, 15000);
     if (!res.ok) throw new Error("HTTP_" + res.status);
     const bundle = await res.json();
     if (!bundle || !bundle.ct) return showToast("⚠️ لا توجد نسخة سحابية محفوظة لهذا الكود");
@@ -7363,7 +7394,11 @@ async function restoreEncryptedCloudBackup() {
     });
   } catch (err) {
     if (err.message === "NO_WEBCRYPTO") showToast("⚠️ التشفير يعمل على التطبيق أو رابط GitHub (HTTPS)");
-    else showToast("⚠️ تعذر جلب النسخة — تأكد من الإنترنت وقواعد Firebase");
+    else if (String(err.message || "").includes("401") || /OPERATION_NOT_ALLOWED|ADMIN_RESTRICTED_OPERATION/i.test(lastFbAuthError)) {
+      showToast("⚠️ خطأ مصادقة (401): فعّل خيار «مجهول / Anonymous» في Firebase Authentication");
+    } else {
+      showToast(`⚠️ تعذر جلب النسخة (${err.message || "اتصال"}) — تحقق من الإنترنت وقواعد Firebase`);
+    }
   }
 }
 
@@ -7421,6 +7456,9 @@ async function syncMultiDeviceNow(manual = false) {
   try {
     const url = `${db}/sync/${encodeURIComponent(ws)}.json`;
     const getRes = await fbAuthFetch(url, { cache: "no-store" }, 12000);
+    if (getRes.status === 401 || getRes.status === 403) {
+      throw new Error("GET_" + getRes.status);
+    }
     if (getRes.ok) {
       const remoteBundle = await getRes.json();
       if (remoteBundle && remoteBundle.ct) {
@@ -7455,7 +7493,18 @@ async function syncMultiDeviceNow(manual = false) {
     updateCloudMetaUI();
     if (manual) showToast(`✅ تمت مزامنة ودمج بيانات الأجهزة (${state.customers.length} زبون)`);
   } catch (err) {
-    if (manual) showToast("⚠️ تعذرت مزامنة الأجهزة — تحقق من الإنترنت وقواعد Firebase (sync/$ws)");
+    if (manual) {
+      const em = String((err && err.message) || "");
+      if (em === "NO_WEBCRYPTO") {
+        showToast("⚠️ التشفير غير مدعوم في هذا المتصفح");
+      } else if (em.includes("401") || /OPERATION_NOT_ALLOWED|ADMIN_RESTRICTED_OPERATION/i.test(lastFbAuthError)) {
+        showToast("⚠️ فشل المزامنة (401): فعّل تسجيل الدخول «مجهول / Anonymous» في Firebase Authentication");
+      } else if (em.includes("403")) {
+        showToast("⚠️ رفض الصلاحية (403): تأكد من نشر قواعد Firebase الجديدة (sync/$ws)");
+      } else {
+        showToast(`⚠️ تعذرت مزامنة الأجهزة (${em || "اتصال"}) — تحقق من الإنترنت`);
+      }
+    }
   } finally {
     multiSyncRunning = false;
   }
