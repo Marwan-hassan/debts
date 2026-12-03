@@ -1317,6 +1317,42 @@
       margin: 10px 0 12px;
       line-height: 1.55;
     }
+    .sub-trial-box {
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+      border: 1.5px solid #fcd34d;
+      border-radius: 14px;
+      padding: 12px 11px;
+      margin: 10px 0 11px;
+      text-align: center;
+    }
+    .sub-trial-title {
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: #92400e;
+      margin-bottom: 3px;
+    }
+    .sub-trial-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .sub-or-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .sub-or-divider::before,
+    .sub-or-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
     .sub-dev-box {
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
@@ -1554,6 +1590,21 @@
         <button type="button" class="btn btn-primary btn-xs" style="width:100%; margin-top:4px;" onclick="contactSellerForRenewal('باقة 3 شهور (20 شيكل)')">💬 اطلب 3 شهور</button>
       </div>
     </div>
+
+    <!-- التسجيل بالبريد الإلكتروني لأول مرة — تجربة مجانية 3 أيام -->
+    <div id="subTrialBox" class="sub-trial-box">
+      <div class="sub-trial-title">🎁 تجربة مجانية لمدة 3 أيام</div>
+      <div id="subTrialHint" class="sub-trial-sub">سجّل ببريدك الإلكتروني لأول مرة واحصل فوراً على تجربة مجانية كاملة لمدة 3 أيام</div>
+      <div id="subTrialFormWrap">
+        <input id="subTrialEmailInput" type="email" dir="ltr" autocomplete="email" placeholder="أدخل بريدك الإلكتروني: name@gmail.com" style="text-align:center; font-size:0.9rem; font-weight:700; margin-bottom:7px;" />
+        <button id="subTrialBtn" type="button" class="btn btn-warning" style="width:100%; padding:10px;" onclick="activateEmailFreeTrial()">🚀 بدء التجربة المجانية (3 أيام)</button>
+      </div>
+      <div id="subTrialUsedNotice" style="font-size:0.78rem; font-weight:800; color:#92400e;" hidden>
+        ✓ تم استخدام الفترة التجريبية المجانية مسبقاً على هذا الجهاز — أدخل كود تفعيل للمتابعة.
+      </div>
+    </div>
+
+    <div class="sub-or-divider"><span>أو فعّل بكود اشتراك</span></div>
 
     <input id="subCodeInput" type="text" dir="ltr" placeholder="أدخل كود التفعيل: M1-XXXX-XXXX-XXXX" autocomplete="off" style="text-align:center; font-size:0.95rem; font-weight:900; letter-spacing:1px; text-transform:uppercase;" />
     <button id="subActivateBtn" class="btn btn-primary" style="width:100%; margin-top:9px; padding:11px;" onclick="activateSubscriptionCode()">✅ تفعيل الكود والدخول</button>
@@ -2501,6 +2552,8 @@ let state = {
     expiresAt: 0,
     lastSeenAt: 0,
     lastCode: "",
+    email: "",
+    trialUsed: false,
     sig: ""
   },
   deletedCustIds: {},
@@ -7918,6 +7971,12 @@ function showSubscriptionLockScreen(reason) {
     $("subExpiryMeta").hidden = true;
   }
 
+  const trialAlreadyUsed = !!(sub.trialUsed || sub.lastCode === "TRIAL-3D");
+  if ($("subTrialEmailInput")) $("subTrialEmailInput").value = sub.email || "";
+  if ($("subTrialFormWrap")) $("subTrialFormWrap").hidden = trialAlreadyUsed;
+  if ($("subTrialUsedNotice")) $("subTrialUsedNotice").hidden = !trialAlreadyUsed;
+  if ($("subTrialHint")) $("subTrialHint").hidden = trialAlreadyUsed;
+
   $("subscriptionScreen").hidden = false;
 }
 
@@ -7984,18 +8043,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "❌ كود التفعيل غير صحيح أو تم استخدامه واختفى مسبقاً" };
   }
 
-  // Immediately delete the code from Firebase so it disappears permanently and cannot be reused
-  let delRes;
-  try {
-    delRes = await fbAuthFetch(codeUrl, { method: "DELETE" }, 12000);
-  } catch (_) {
-    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تثبيت التفعيل، حاول مرة أخرى" };
-  }
-  if (!delRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر إتمام التفعيل — تحقق من صلاحية الكتابة في Firebase" };
-  }
-
-  const serverNow = parseServerNowFromRes(delRes);
+  const serverNow = parseServerNowFromRes(getRes);
   const days = Math.round(Number(data.days));
   const devId = getOrCreateDeviceId();
   const curExp = (state.subscription && state.subscription.status === "active" && state.subscription.expiresAt > serverNow)
@@ -8008,20 +8056,7 @@ async function redeemCodeOnline(rawCode) {
     state.settings.rtdbUrl = customDb;
   }
 
-  state.subscription = {
-    deviceId: devId,
-    status: "active",
-    planLabel,
-    days,
-    activatedAt: serverNow,
-    expiresAt: newExpiresAt,
-    lastSeenAt: serverNow,
-    lastCode: code,
-    sig: ""
-  };
-  state.subscription.sig = computeSubIntegritySig(state.subscription);
-
-  // Record active device in Firebase so seller can view/extend/revoke remotely
+  // Record active device in Firebase BEFORE deleting code so RTDB rules can verify code existence
   try {
     const authObj = await claimShopOwnerUid(db);
     await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, {
@@ -8031,13 +8066,15 @@ async function redeemCodeOnline(rawCode) {
         deviceId: devId,
         ownerUid: (authObj && authObj.uid) ? authObj.uid : "",
         shopName: state.settings.shopName || data.clientName || "محل جديد",
-        clientName: data.clientName || "",
+        clientName: data.clientName || state.subscription.email || "",
+        clientEmail: state.subscription.email || "",
         clientPhone: data.clientPhone || "",
         dbUrl: getCleanRtdbUrl(),
         shopPath: `shops/${devId}`,
         lastCode: code,
         days,
         planLabel,
+        trialUsed: !!(state.subscription && state.subscription.trialUsed),
         activatedAt: serverNow,
         expiresAt: newExpiresAt,
         status: "active",
@@ -8045,6 +8082,33 @@ async function redeemCodeOnline(rawCode) {
       })
     }, 10000);
   } catch (_) {}
+
+  // Immediately delete the code from Firebase so it disappears permanently and cannot be reused
+  let delRes;
+  try {
+    delRes = await fbAuthFetch(codeUrl, { method: "DELETE" }, 12000);
+  } catch (_) {
+    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تثبيت التفعيل، حاول مرة أخرى" };
+  }
+  if (!delRes.ok) {
+    return { ok: false, msg: "⚠️ تعذّر إتمام التفعيل — تحقق من صلاحية الكتابة في Firebase" };
+  }
+
+  const finalNow = parseServerNowFromRes(delRes);
+  state.subscription = {
+    deviceId: devId,
+    status: "active",
+    planLabel,
+    days,
+    activatedAt: finalNow,
+    expiresAt: newExpiresAt,
+    lastSeenAt: finalNow,
+    lastCode: code,
+    email: (state.subscription && state.subscription.email) || "",
+    trialUsed: !!(state.subscription && state.subscription.trialUsed),
+    sig: ""
+  };
+  state.subscription.sig = computeSubIntegritySig(state.subscription);
 
   saveState(null, true);
   syncShopMetaToDb();
@@ -8085,6 +8149,201 @@ async function activateSubscriptionCode() {
   }
 }
 $("subCodeInput").addEventListener("keydown", e => { if (e.key === "Enter") activateSubscriptionCode(); });
+$("subTrialEmailInput").addEventListener("keydown", e => { if (e.key === "Enter") activateEmailFreeTrial(); });
+
+function hashEmailTrialKey(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  let h1 = 0x811c9dc5, h2 = 0x243f6a88, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i * 17), 0x85ebca6b) >>> 0;
+    h3 = Math.imul(h3 ^ (ch * 31 + i), 0xc2b2ae35) >>> 0;
+    h4 = ((h4 << 5) - h4 + ch + i) >>> 0;
+  }
+  const hex = n => n.toString(16).padStart(8, "0");
+  return "em_" + hex(h1) + hex(h2) + hex(h3) + hex(h4);
+}
+
+async function startEmailFreeTrialOnline(rawEmail) {
+  const email = String(rawEmail || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return { ok: false, msg: "⚠️ يرجى إدخال بريد إلكتروني صحيح (مثال: name@gmail.com)" };
+  }
+  if (!navigator.onLine) {
+    return { ok: false, msg: "📴 يلزم الاتصال بالإنترنت لثوانٍ للتحقق من البريد وتفعيل التجربة المجانية (3 أيام)" };
+  }
+  if (state.subscription && (state.subscription.trialUsed || state.subscription.lastCode === "TRIAL-3D")) {
+    return { ok: false, msg: "⚠️ تم استخدام التجربة المجانية مسبقاً على هذا الجهاز — يرجى إدخال كود تفعيل" };
+  }
+  if (state.subscription && state.subscription.status === "revoked") {
+    return { ok: false, msg: "🚫 هذا الجهاز موقوف مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة للتفعيل" };
+  }
+  const db = getLicenseDbUrl();
+  if (!db) {
+    return { ok: false, msg: "⚠️ رابط خادم التفعيل غير مضبوط" };
+  }
+
+  const devId = getOrCreateDeviceId();
+  const emailKey = hashEmailTrialKey(email);
+  const trialUrl = `${db}/licenses/trials/${encodeURIComponent(emailKey)}.json`;
+  const activeUrl = `${db}/licenses/active/${encodeURIComponent(devId)}.json`;
+
+  // 1) Check if this email already claimed a free trial
+  let tGet;
+  try {
+    tGet = await fbAuthFetch(trialUrl, { cache: "no-store" }, 12000);
+  } catch (_) {
+    return { ok: false, msg: "⚠️ تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مجدداً" };
+  }
+  if (tGet.status === 401 || tGet.status === 403) {
+    return { ok: false, msg: "⚠️ يرجى نشر قواعد Firebase المحدّثة (licenses/trials) لتفعيل التجربة المجانية" };
+  }
+  if (!tGet.ok) {
+    return { ok: false, msg: "⚠️ تعذّر التحقق من البريد الإلكتروني حالياً، حاول مرة أخرى" };
+  }
+  const existingTrial = await tGet.json();
+  if (existingTrial) {
+    return { ok: false, msg: "⚠️ هذا البريد الإلكتروني مسجّل مسبقاً واستفاد من التجربة المجانية — يرجى الاشتراك وإدخال كود تفعيل" };
+  }
+
+  // 2) Check if this device already has a prior record in Firebase (prevents second trial on same device)
+  try {
+    const aGet = await fbAuthFetch(activeUrl, { cache: "no-store" }, 10000);
+    if (aGet.ok) {
+      const existingDev = await aGet.json();
+      if (existingDev) {
+        if (existingDev.status === "revoked") {
+          return { ok: false, msg: "🚫 هذا الجهاز موقوف مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة للتفعيل" };
+        }
+        if (existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D" || existingDev.activatedAt) {
+          state.subscription.trialUsed = true;
+          writeRawStorageSnapshot();
+          return { ok: false, msg: "⚠️ تم استخدام التجربة المجانية أو الاشتراك على هذا الجهاز مسبقاً — يرجى إدخال كود تفعيل" };
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 3) Claim the email trial atomically in Firebase (rules enforce !data.exists())
+  const authObj = await claimShopOwnerUid(db);
+  const ownerUid = (authObj && authObj.uid) ? authObj.uid : "";
+  const approxNow = parseServerNowFromRes(tGet);
+  const days = 3;
+  const trialExpiresAt = approxNow + days * 86400000;
+
+  let claimRes;
+  try {
+    claimRes = await fbAuthFetch(trialUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        deviceId: devId,
+        ownerUid,
+        days,
+        startedAt: approxNow,
+        expiresAt: trialExpiresAt
+      })
+    }, 12000);
+  } catch (_) {
+    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تسجيل البريد، حاول مجدداً" };
+  }
+
+  if (!claimRes.ok) {
+    // Re-check if email was just claimed concurrently or rules block it
+    try {
+      const recheck = await fbAuthFetch(trialUrl, { cache: "no-store" }, 8000);
+      if (recheck.ok && await recheck.json()) {
+        return { ok: false, msg: "⚠️ هذا البريد الإلكتروني مسجّل مسبقاً واستفاد من التجربة المجانية" };
+      }
+    } catch (_) {}
+    return { ok: false, msg: "⚠️ تعذّر تسجيل التجربة المجانية — تأكد من نشر قواعد Firebase المحدّثة (licenses/trials)" };
+  }
+
+  const serverNow = parseServerNowFromRes(claimRes);
+  const newExpiresAt = serverNow + days * 86400000;
+  const planLabel = "تجربة مجانية (3 أيام)";
+
+  state.subscription = {
+    deviceId: devId,
+    status: "active",
+    planLabel,
+    days,
+    activatedAt: serverNow,
+    expiresAt: newExpiresAt,
+    lastSeenAt: serverNow,
+    lastCode: "TRIAL-3D",
+    email,
+    trialUsed: true,
+    sig: ""
+  };
+  state.subscription.sig = computeSubIntegritySig(state.subscription);
+
+  // 4) Register trial device in licenses/active so it appears in the seller panel
+  try {
+    await fbAuthFetch(activeUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        deviceId: devId,
+        ownerUid,
+        shopName: state.settings.shopName || "مستخدم تجريبي جديد",
+        clientName: email,
+        clientEmail: email,
+        clientPhone: "",
+        dbUrl: getCleanRtdbUrl(),
+        shopPath: `shops/${devId}`,
+        lastCode: "TRIAL-3D",
+        days,
+        planLabel,
+        trialUsed: true,
+        activatedAt: serverNow,
+        expiresAt: newExpiresAt,
+        status: "active",
+        updatedAt: serverNow
+      })
+    }, 10000);
+  } catch (_) {}
+
+  saveState(null, true);
+  syncShopMetaToDb();
+  return { ok: true, days, planLabel, expiresAt: newExpiresAt, email };
+}
+
+async function activateEmailFreeTrial() {
+  const btn = $("subTrialBtn");
+  const errEl = $("subErr");
+  const rawEmail = $("subTrialEmailInput").value;
+  errEl.textContent = "";
+  btn.disabled = true;
+  const oldTxt = btn.textContent;
+  btn.textContent = "⏳ جاري التحقق وتفعيل التجربة...";
+
+  try {
+    const res = await startEmailFreeTrialOnline(rawEmail);
+    if (!res.ok) {
+      errEl.textContent = res.msg;
+      return;
+    }
+    document.body.classList.remove("sub-locked");
+    $("subscriptionScreen").hidden = true;
+    showToast("🎉 مرحباً بك! تم تفعيل التجربة المجانية لمدة 3 أيام بنجاح");
+    if (state.settings.pin) {
+      lockApp();
+    } else {
+      renderAll();
+      if (!state.settings.onboarded && state.customers.length === 0) {
+        setTimeout(openOnboardingWizard, 450);
+      }
+    }
+    updateSyncBadge();
+    flushSyncQueue({ notifyOnSuccess: true, silentIfNoDb: true });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldTxt;
+  }
+}
 
 async function syncRemoteSubscriptionStatus(manual = false) {
   if (portalMode === "public" || !navigator.onLine) {
@@ -8191,10 +8450,14 @@ function renderSubWarningBanner() {
     return;
   }
   el.hidden = false;
+  const isTrial = state.subscription && state.subscription.lastCode === "TRIAL-3D";
+  const msgTxt = isTrial
+    ? `🎁 أنت في الفترة التجريبية المجانية — متبقي <b>${ev.daysLeft}</b> ${ev.daysLeft === 1 ? "يوم" : "أيام"}، اشترك الآن لاستمرار العمل دون توقف.`
+    : `⏳ اشتراكك ينتهي خلال <b>${ev.daysLeft}</b> ${ev.daysLeft === 1 ? "يوم" : "أيام"} — جدّد الآن حتى لا يُغلق التطبيق.`;
   el.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <span>⏳ اشتراكك ينتهي خلال <b>${ev.daysLeft}</b> ${ev.daysLeft === 1 ? "يوم" : "أيام"} — جدّد الآن حتى لا يُغلق التطبيق.</span>
-      <button class="btn btn-danger btn-xs" onclick="openEarlyRenewalDialog()">🔑 إدخال كود تجديد</button>
+      <span>${msgTxt}</span>
+      <button class="btn btn-danger btn-xs" onclick="openEarlyRenewalDialog()">🔑 إدخال كود اشتراك</button>
     </div>
   `;
 }
@@ -8210,6 +8473,7 @@ function renderSettingsSubCard() {
   badge.textContent = ev.daysLeft <= 3 ? `ينتهي قريباً (${ev.daysLeft} يوم)` : `فعّال (${ev.daysLeft} يوم)`;
   det.innerHTML = `
     <div>📦 الباقة الحالية: <b>${esc(sub.planLabel || "اشتراك فعّال")}</b></div>
+    ${sub.email ? `<div>📧 البريد المسجّل: <b dir="ltr">${esc(sub.email)}</b></div>` : ""}
     <div>📅 تاريخ الانتهاء: <b dir="ltr">${esc(expStr)}</b> (متبقي <b>${ev.daysLeft}</b> يوماً)</div>
     <div>📱 معرّف الجهاز: <b dir="ltr">${esc(getOrCreateDeviceId())}</b></div>
   `;
