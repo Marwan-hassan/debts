@@ -1801,6 +1801,7 @@
           <span>📊 مبيعات وحركات اليوم</span>
           <div class="row" style="width:auto; flex-wrap:wrap;">
             <input type="date" id="dailyDate" style="width:auto; padding:6px 9px; font-size:0.84rem;" onchange="renderDailyLog()" />
+            <button class="btn btn-primary btn-sm" onclick="downloadSalesReportPdf('daily')">🖨️ تنزيل PDF</button>
             <button class="btn btn-ghost btn-sm" onclick="copyDailySummary()">📋 نسخ ملخص اليوم</button>
           </div>
         </div>
@@ -1831,6 +1832,7 @@
               <option value="thisWeek">هذا الأسبوع (السبت - الجمعة)</option>
               <option value="prevWeek">الأسبوع الماضي</option>
             </select>
+            <button class="btn btn-primary btn-sm" onclick="downloadSalesReportPdf('weekly')">🖨️ تنزيل PDF</button>
             <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('weekly')">📋 نسخ ملخص الأسبوع</button>
           </div>
         </div>
@@ -1862,6 +1864,7 @@
           <span>🗓️ التقرير الشهري</span>
           <div class="row" style="width:auto; flex-wrap:wrap;">
             <input type="month" id="monthlyPicker" style="width:auto; padding:6px 9px; font-size:0.84rem;" onchange="renderMonthlyReport()" />
+            <button class="btn btn-primary btn-sm" onclick="downloadSalesReportPdf('monthly')">🖨️ تنزيل PDF</button>
             <button class="btn btn-ghost btn-sm" onclick="copyPeriodReport('monthly')">📋 نسخ ملخص الشهر</button>
           </div>
         </div>
@@ -2196,7 +2199,7 @@
       </div>
       <div class="form-group" id="fInitialWrap">
         <label>رصيد افتتاحي (اختياري):</label>
-        <input id="fInitial" type="number" inputmode="decimal" value="0" />
+        <input id="fInitial" type="number" inputmode="decimal" placeholder="اختياري" />
       </div>
     </div>
     <div class="row" style="margin-top:8px;">
@@ -2454,9 +2457,10 @@
       <span class="mu" id="bpSelectedCount">المحدد: 0</span>
     </div>
     <div id="bpCheckList" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px 8px; margin-bottom:10px;"></div>
-    <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; margin-bottom:12px; cursor:pointer;">
-      <input type="checkbox" id="bpSeparatePages" checked style="width:18px; height:18px; accent-color:var(--primary);" />
-      <span>وضع كل زبون في صفحة PDF مستقلة</span>
+    <div class="mu" style="font-size:0.76rem; margin-bottom:8px; font-weight:700;">📋 يتم ترتيب الزبائن تحت بعض تلقائياً بنفس ترتيبهم في صفحة الزبائن (بدون صفحات منفصلة).</div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:700; margin-bottom:12px; cursor:pointer;">
+      <input type="checkbox" id="bpIncludeTxDetails" style="width:18px; height:18px; accent-color:var(--primary);" />
+      <span>إظهار تفاصيل حركات كل زبون أسفل اسمه (متتالية تحت بعض)</span>
     </label>
     <div class="row">
       <button class="btn btn-primary" style="flex:1;" onclick="printBatchPdfNow()">🖨️ طباعة / حفظ ملف PDF جماعي</button>
@@ -4206,7 +4210,7 @@ function openCustomerFormModal(custId) {
   $("fName").value = c ? c.name : "";
   $("fLimit").value = c ? (c.limit || 0) : (state.settings.defLimit || 0);
   $("fInitialWrap").hidden = !!c;
-  $("fInitial").value = "0";
+  $("fInitial").value = "";
 
   const sp1 = splitPhone(c ? c.phone : "");
   const sp2 = splitPhone(c ? c.phone2 : "");
@@ -5829,6 +5833,135 @@ function copyDailySummary() {
   });
   const text = lines.join("\n");
   copyToClipboardSmart(text, "📋 تم نسخ ملخص اليوم");
+}
+
+function downloadSalesReportPdf(period) {
+  let start = todayStr(), end = todayStr(), title = "تقرير المبيعات والحركات اليومي", periodLabel = "", jobName = "";
+  if (period === "daily") {
+    const dt = $("dailyDate").value || todayStr();
+    start = dt;
+    end = dt;
+    title = "تقرير المبيعات والحركات اليومي";
+    periodLabel = `التاريخ: ${dt}`;
+    jobName = `تقرير_مبيعات_يومي_${dt}`;
+  } else if (period === "weekly") {
+    const wk = getWeeklyRange();
+    start = wk.start;
+    end = wk.end;
+    title = `تقرير المبيعات والحركات الأسبوعي (${wk.title})`;
+    periodLabel = `الفترة: من ${start} إلى ${end}`;
+    jobName = `تقرير_مبيعات_أسبوعي_${start}_${end}`;
+  } else {
+    const ym = ($("monthlyPicker").value || todayStr().slice(0, 7));
+    const [yr, mo] = ym.split("-").map(Number);
+    const lastDay = new Date(yr, mo, 0).getDate();
+    start = `${ym}-01`;
+    end = `${ym}-${String(lastDay).padStart(2, "0")}`;
+    title = "تقرير المبيعات والحركات الشهري";
+    periodLabel = `الشهر: ${ym} (من ${start} إلى ${end})`;
+    jobName = `تقرير_مبيعات_شهري_${ym}`;
+  }
+
+  const txs = collectAllTxInRange(start, end).sort((a, b) => {
+    const dc = String(b.date || "").localeCompare(String(a.date || ""));
+    if (dc !== 0) return dc;
+    return (b.ts || 0) - (a.ts || 0);
+  });
+
+  if (!txs.length) {
+    return showToast("⚠️ لا توجد حركات مسجلة في هذه الفترة لتنزيلها كملف PDF");
+  }
+
+  const debtSum = Math.round(txs.filter(t => t.type === "debt").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const paySum = Math.round(txs.filter(t => t.type === "pay").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const discSum = Math.round(txs.filter(t => t.type === "discount").reduce((a, t) => a + t.amount, 0) * 100) / 100;
+  const netSum = Math.round((debtSum - paySum - discSum) * 100) / 100;
+
+  const shop = state.settings.shopName || "دفتر الديون الذكي";
+  const shopPhone = state.settings.shopPhone || "";
+  const shopAddr = state.settings.shopAddress || "";
+  const logoHtml = state.settings.shopLogo
+    ? `<img src="${state.settings.shopLogo}" style="width:38px; height:38px; border-radius:8px; object-fit:cover; margin-inline-end:10px;" />`
+    : "";
+
+  const rowsHtml = txs.map((t, i) => {
+    const isDebt = t.type === "debt";
+    const isPay = t.type === "pay";
+    const typeLabel = isDebt ? "شراء (دين)" : isPay ? "دفع" : "خصم / سماح";
+    const typeColor = isDebt ? "#dc2626" : isPay ? "#16a34a" : "#7e22ce";
+    const bgRow = i % 2 === 1 ? "background:#f8fafc;" : "";
+    const dateCell = period === "daily"
+      ? esc(t.time || t.date || "-")
+      : `${esc(t.date || "")}${t.time ? `<div style="font-size:0.7rem; color:#64748b;">${esc(t.time)}</div>` : ""}`;
+    return `
+      <tr style="${bgRow}">
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:center; color:#64748b;">${i + 1}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#0f172a;">${esc(t.custName)}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:${typeColor};">${typeLabel}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:900; color:${typeColor}; white-space:nowrap;">${fmt(t.amount)}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; color:#334155;">${esc(t.note || "-")}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-size:0.76rem; color:#475569; white-space:nowrap;">${dateCell}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const html = `
+    <div style="border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; background:#fff;" dir="rtl">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:2px solid var(--primary); padding-bottom:10px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center;">
+          ${logoHtml}
+          <div>
+            <div style="font-size:1.15rem; font-weight:900; color:var(--primary);">${esc(shop)}</div>
+            <div style="font-size:0.9rem; font-weight:800; color:#0f172a;">${esc(title)}</div>
+            ${shopAddr ? `<div style="font-size:0.75rem; color:#64748b;">📍 ${esc(shopAddr)}</div>` : ""}
+          </div>
+        </div>
+        <div style="text-align:left; font-size:0.78rem; color:#475569;">
+          <div><b>${esc(periodLabel)}</b></div>
+          <div>تاريخ الطباعة: ${todayStr()}</div>
+          ${shopPhone ? `<div dir="ltr">${esc(shopPhone)}</div>` : ""}
+        </div>
+      </div>
+
+      <table style="width:100%; border-collapse:separate; border-spacing:6px; margin-bottom:12px;" dir="rtl">
+        <tr>
+          <td style="background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; padding:8px; text-align:center;">
+            <div style="font-size:0.72rem; color:#991b1b;">إجمالي الشراء (الديون)</div>
+            <div style="font-size:1.05rem; font-weight:900; color:#dc2626;">${fmt(debtSum)}</div>
+          </td>
+          <td style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:8px; text-align:center;">
+            <div style="font-size:0.72rem; color:#166534;">إجمالي الدفع (التحصيلات)</div>
+            <div style="font-size:1.05rem; font-weight:900; color:#16a34a;">${fmt(paySum)}</div>
+          </td>
+          <td style="background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; padding:8px; text-align:center;">
+            <div style="font-size:0.72rem; color:#115e59;">الصافي</div>
+            <div style="font-size:1.05rem; font-weight:900; color:#0f766e;">${fmt(netSum)}</div>
+          </td>
+          <td style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; text-align:center;">
+            <div style="font-size:0.72rem; color:#475569;">عدد الحركات</div>
+            <div style="font-size:1.05rem; font-weight:900; color:#0f172a;">${txs.length}</div>
+          </td>
+        </tr>
+      </table>
+
+      <table style="width:100%; border-collapse:collapse; font-size:0.8rem;" dir="rtl">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:center; width:34px;">#</th>
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">اسم الزبون</th>
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">النوع (شراء / دفع)</th>
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">المبلغ</th>
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">الملاحظة / ماذا اشترى</th>
+            <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">${period === "daily" ? "الوقت" : "التاريخ"}</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      ${discSum > 0 ? `<div style="margin-top:10px; font-size:0.78rem; color:#7e22ce; font-weight:700;">🎁 إجمالي الخصومات / السماح خلال الفترة: ${fmt(discSum)}</div>` : ""}
+    </div>
+  `;
+
+  triggerSmartPrint(html, jobName);
 }
 
 /* ==================== 100% Offline Pure-JS QR Code Generator (ISO/IEC 18004, EC-M, V1-15) ==================== */
@@ -7929,13 +8062,19 @@ function switchBatchPdfFilter(f) {
 }
 
 function getBatchPdfList() {
+  const sortBy = ($("sortSelect") && $("sortSelect").value) || "balance";
   return state.customers.filter(c => {
     const s = customerStats(c);
     if (batchPdfCtx.filter === "balance") return s.balance > 0;
     if (batchPdfCtx.filter === "overdue") return s.overdue;
     if (batchPdfCtx.filter === "limit") return s.limitReached;
     return true;
-  }).sort((a, b) => calcBalance(b) - calcBalance(a));
+  }).sort((a, b) => {
+    const sa = customerStats(a), sb = customerStats(b);
+    if (sortBy === "recent") return sb.lastTs - sa.lastTs;
+    if (sortBy === "name") return a.name.localeCompare(b.name, "ar");
+    return sb.balance - sa.balance;
+  });
 }
 
 function renderBatchPdfModal(selectAllDefault = false) {
@@ -7980,29 +8119,127 @@ function toggleBatchPdfSelectAll() {
 }
 
 function printBatchPdfNow() {
-  const custs = Array.from(batchPdfCtx.selectedIds)
-    .map(id => state.customers.find(x => x.id === id))
-    .filter(Boolean);
+  const custs = getBatchPdfList().filter(c => batchPdfCtx.selectedIds.has(c.id));
   if (!custs.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل");
 
-  const sepPages = $("bpSeparatePages").checked;
+  const includeTx = !!($("bpIncludeTxDetails") && $("bpIncludeTxDetails").checked);
   const grandTotal = custs.reduce((a, c) => a + Math.max(0, calcBalance(c)), 0);
-  const coverHtml = `
-    <div class="${sepPages ? "stmt-page-break" : ""}" style="border:2px solid var(--primary); border-radius:14px; padding:18px; margin-bottom:18px; background:#fff;">
-      <div style="font-size:1.3rem; font-weight:900; color:var(--primary); margin-bottom:6px;">${esc(state.settings.shopName)} — كشوفات حساب جماعية</div>
-      <div style="font-size:0.86rem; color:#475569; margin-bottom:10px;">تاريخ الطباعة: ${todayStr()} • عدد الزبائن: <b>${custs.length}</b> • إجمالي المديونية المحددة: <b style="color:#dc2626;">${fmt(grandTotal)}</b></div>
-      <table style="width:100%; border-collapse:collapse; font-size:0.84rem;" dir="rtl">
-        <thead><tr style="background:#f1f5f9;"><th style="text-align:right; padding:6px;">#</th><th style="text-align:right; padding:6px;">الزبون</th><th style="text-align:right; padding:6px;">الجوال</th><th style="text-align:right; padding:6px;">الرصيد</th></tr></thead>
-        <tbody>
-          ${custs.map((c, i) => `<tr><td style="padding:5px 6px; border-bottom:1px solid #e2e8f0;">${i + 1}</td><td style="padding:5px 6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${esc(c.name)}</td><td style="padding:5px 6px; border-bottom:1px solid #e2e8f0;" dir="ltr">${esc(formatPhonePretty(c.phone) || "-")}</td><td style="padding:5px 6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#dc2626;">${fmt(calcBalance(c))}</td></tr>`).join("")}
-        </tbody>
-      </table>
+  const sortVal = ($("sortSelect") && $("sortSelect").value) || "balance";
+  const sortTxt = sortVal === "recent" ? "الأحدث حركة" : sortVal === "name" ? "أبجدياً" : "الأعلى رصيداً";
+  const shopPhone = state.settings.shopPhone || "";
+  const shopAddr = state.settings.shopAddress || "";
+  const logoHtml = state.settings.shopLogo
+    ? `<img src="${state.settings.shopLogo}" style="width:36px; height:36px; border-radius:8px; object-fit:cover; margin-inline-end:8px;" />`
+    : "";
+
+  const headerHtml = `
+    <div style="border:2px solid var(--primary); border-radius:12px; padding:14px; margin-bottom:12px; background:#fff;" dir="rtl">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1.5px solid #e2e8f0; padding-bottom:8px; margin-bottom:8px;">
+        <div style="display:flex; align-items:center;">
+          ${logoHtml}
+          <div>
+            <div style="font-size:1.18rem; font-weight:900; color:var(--primary);">${esc(state.settings.shopName)} — كشف الزبائن الجماعي</div>
+            ${shopAddr ? `<div style="font-size:0.75rem; color:#64748b;">📍 ${esc(shopAddr)}</div>` : ""}
+          </div>
+        </div>
+        <div style="text-align:left; font-size:0.78rem; color:#475569;">
+          <div>التاريخ: <b>${todayStr()}</b></div>
+          <div>الترتيب: ${sortTxt}</div>
+          ${shopPhone ? `<div dir="ltr">${esc(shopPhone)}</div>` : ""}
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.86rem;">
+        <span>عدد الزبائن: <b>${custs.length}</b></span>
+        <span>إجمالي المديونية المحددة: <b style="color:#dc2626; font-size:1.05rem;">${fmt(grandTotal)}</b></span>
+      </div>
     </div>
   `;
 
-  const bodyHtml = custs.map(c => `<div class="${sepPages ? "stmt-page-break" : ""}" style="margin-bottom:16px;">${buildStatementHtml(c)}</div>`).join("");
+  let bodyHtml = "";
+  if (!includeTx) {
+    const rows = custs.map((c, i) => {
+      const s = customerStats(c);
+      const stTxt = s.limitReached ? "وصل للحد" : s.overdue ? "متأخر" : "سليم";
+      const stColor = s.limitReached ? "#dc2626" : s.overdue ? "#d97706" : "#16a34a";
+      const bg = i % 2 === 1 ? "background:#f8fafc;" : "";
+      return `
+        <tr style="${bg}">
+          <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:center; color:#64748b;">${i + 1}</td>
+          <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#0f172a;">${esc(c.name)}</td>
+          <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-size:0.78rem;" dir="ltr">${esc(formatPhonePretty(c.phone) || "-")}</td>
+          <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-size:0.78rem; font-weight:700; color:${stColor};">${stTxt}${s.limit > 0 ? ` (الحد: ${fmt(s.limit)})` : ""}</td>
+          <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; font-weight:900; color:${s.balance > 0 ? "#dc2626" : "#16a34a"}; white-space:nowrap;">${fmt(s.balance)}</td>
+        </tr>
+      `;
+    }).join("");
+
+    bodyHtml = `
+      <div style="border:1px solid #cbd5e1; border-radius:12px; overflow:hidden; background:#fff;" dir="rtl">
+        <table style="width:100%; border-collapse:collapse; font-size:0.83rem;" dir="rtl">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:center; width:34px;">#</th>
+              <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">اسم الزبون</th>
+              <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">رقم الجوال</th>
+              <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">الحالة</th>
+              <th style="padding:8px 6px; border-bottom:2px solid #cbd5e1; text-align:right;">الرصيد الحالي</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+          <tfoot>
+            <tr style="background:#f0fdfa;">
+              <td colspan="4" style="padding:9px 8px; font-weight:900; color:#115e59; border-top:2px solid var(--primary);">الإجمالي (${custs.length} زبون)</td>
+              <td style="padding:9px 8px; font-weight:900; color:#dc2626; font-size:0.98rem; border-top:2px solid var(--primary); white-space:nowrap;">${fmt(grandTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+  } else {
+    bodyHtml = custs.map((c, i) => {
+      const bal = calcBalance(c);
+      const txs = c.tx.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const txRows = txs.map(t => {
+        const tm = txTypeMeta(t.type);
+        const typeTxt = t.type === "debt" ? "شراء (دين)" : t.type === "pay" ? "دفع" : "خصم / سماح";
+        return `
+          <tr>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; font-size:0.75rem;">${esc(t.date)}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; font-size:0.75rem; color:${tm.color}; font-weight:700;">${typeTxt}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; font-size:0.75rem; font-weight:800; color:${tm.color};">${fmt(t.amount)}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; font-size:0.75rem;">${esc(t.note || "-")}</td>
+          </tr>
+        `;
+      }).join("");
+      return `
+        <div style="border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#fff; break-inside:avoid;" dir="rtl">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-bottom:1.5px solid #e2e8f0; padding-bottom:6px; margin-bottom:6px;">
+            <div>
+              <b style="font-size:0.94rem; color:#0f172a;">${i + 1}. ${esc(c.name)}</b>
+              ${c.phone ? `<span style="font-size:0.76rem; color:#64748b; margin-inline-start:8px;" dir="ltr">${esc(formatPhonePretty(c.phone))}</span>` : ""}
+            </div>
+            <b style="font-size:0.96rem; color:${bal > 0 ? "#dc2626" : "#16a34a"};">الرصيد: ${fmt(bal)}</b>
+          </div>
+          ${txs.length ? `
+            <table style="width:100%; border-collapse:collapse;" dir="rtl">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th style="text-align:right; padding:4px 6px; font-size:0.73rem; color:#475569;">التاريخ</th>
+                  <th style="text-align:right; padding:4px 6px; font-size:0.73rem; color:#475569;">النوع</th>
+                  <th style="text-align:right; padding:4px 6px; font-size:0.73rem; color:#475569;">المبلغ</th>
+                  <th style="text-align:right; padding:4px 6px; font-size:0.73rem; color:#475569;">الملاحظة</th>
+                </tr>
+              </thead>
+              <tbody>${txRows}</tbody>
+            </table>
+          ` : `<div style="font-size:0.76rem; color:#64748b;">لا توجد حركات مسجلة</div>`}
+        </div>
+      `;
+    }).join("");
+  }
+
   closeModal("batchPdfModal");
-  triggerSmartPrint(coverHtml + bodyHtml, "كشوفات_حساب_جماعية_" + todayStr());
+  triggerSmartPrint(headerHtml + bodyHtml, "كشوفات_حساب_جماعية_" + todayStr());
 }
 
 /* ==================== 5. White-Label Branding, Onboarding & License Keys ==================== */
