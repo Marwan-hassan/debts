@@ -1615,7 +1615,7 @@
     <div id="subErr" style="color:var(--danger); font-size:0.81rem; font-weight:700; margin-top:8px; min-height:18px;"></div>
 
     <div class="sub-dev-box">
-      <span>معرّف جهازك: <b id="subDeviceIdLbl" dir="ltr" style="color:var(--text);"></b></span>
+      <span>معرّف جهازك الثابت: <b id="subDeviceIdLbl" dir="ltr" style="color:var(--text);"></b></span>
       <button type="button" class="btn btn-outline btn-xs" onclick="copyDeviceId()">📋 نسخ</button>
     </div>
 
@@ -8002,19 +8002,55 @@ function finishOnboarding(skipped) {
 }
 
 /* ==================== Paid Single-Use Subscription Engine (30 / 90 Days + Data Preservation) ==================== */
+function computeDeterministicWebDeviceId() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) {}
+  const sig = [
+    "DFTR_WEB_HW_V1",
+    navigator.platform || "",
+    navigator.language || "",
+    String(navigator.hardwareConcurrency || ""),
+    String(navigator.deviceMemory || ""),
+    String(screen.width || "") + "x" + String(screen.height || ""),
+    String(screen.colorDepth || ""),
+    tz,
+    navigator.userAgent || ""
+  ].join("|");
+  let h1 = 0x811c9dc5, h2 = 0x243f6a88, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+  for (let i = 0; i < sig.length; i++) {
+    const ch = sig.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i * 17), 0x85ebca6b) >>> 0;
+    h3 = Math.imul(h3 ^ (ch * 31 + i), 0xc2b2ae35) >>> 0;
+    h4 = ((h4 << 5) - h4 + ch + i) >>> 0;
+  }
+  const bytes = [
+    (h1 >>> 24) & 255, (h1 >>> 16) & 255, (h1 >>> 8) & 255, h1 & 255,
+    (h2 >>> 24) & 255, (h2 >>> 16) & 255, (h2 >>> 8) & 255, h2 & 255,
+    (h3 >>> 24) & 255, (h3 >>> 16) & 255, (h4 >>> 8) & 255, h4 & 255
+  ];
+  let out = "DEV-";
+  for (let i = 0; i < 10; i++) out += chars[bytes[i] % chars.length];
+  return out;
+}
+
 function getOrCreateDeviceId() {
   if (!state.subscription) state.subscription = {};
-  if (!state.subscription.deviceId) {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = "DEV-";
-    if (window.crypto && crypto.getRandomValues) {
-      const arr = new Uint8Array(8);
-      crypto.getRandomValues(arr);
-      for (let i = 0; i < 8; i++) code += chars[arr[i] % chars.length];
-    } else {
-      for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  let hwId = "";
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getHardwareDeviceId === "function") {
+      hwId = String(window.AndroidBridge.getHardwareDeviceId() || "").trim();
     }
-    state.subscription.deviceId = code;
+  } catch (_) {}
+  if (!hwId) {
+    hwId = computeDeterministicWebDeviceId();
+  }
+  if (state.subscription.deviceId !== hwId) {
+    state.subscription.deviceId = hwId;
+    if (state.subscription.status === "active" && state.subscription.activatedAt && state.subscription.expiresAt) {
+      state.subscription.sig = computeSubIntegritySig(state.subscription);
+    }
     writeRawStorageSnapshot();
   }
   return state.subscription.deviceId;
@@ -8603,8 +8639,11 @@ async function syncRemoteSubscriptionStatus(manual = false) {
           lockApp();
         } else {
           renderAll();
+          if (!state.settings.onboarded && state.customers.length === 0) {
+            setTimeout(openOnboardingWizard, 450);
+          }
         }
-        if (manual) showToast("✅ تم تحديث الاشتراك وفتح البرنامج!");
+        showToast("✅ تم التعرف على اشتراك جهازك الثابت وفتح البرنامج تلقائياً!");
         return true;
       }
     }
