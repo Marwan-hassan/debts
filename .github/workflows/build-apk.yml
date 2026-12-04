@@ -250,6 +250,7 @@ jobs:
           import android.print.PrintManager;
           import android.provider.MediaStore;
           import android.provider.Settings;
+          import android.speech.RecognizerIntent;
           import android.util.Base64;
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
@@ -281,6 +282,7 @@ jobs:
 
           public class MainActivity extends AppCompatActivity {
               private static final int FILE_CHOOSER_REQ = 1001;
+              private static final int VOICE_RECOG_REQ = 1002;
               private static final String STATE_FILE_NAME = "daftar_state_mirror_v4.json";
               private WebView webView;
               private WebView printWebView;
@@ -422,6 +424,16 @@ jobs:
                           filePathCallback.onReceiveValue(results);
                           filePathCallback = null;
                       }
+                  } else if (requestCode == VOICE_RECOG_REQ) {
+                      String spoken = "";
+                      if (resultCode == Activity.RESULT_OK && data != null) {
+                          java.util.ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                          if (matches != null && !matches.isEmpty()) {
+                              spoken = matches.get(0);
+                          }
+                      }
+                      String quoted = JSONObject.quote(spoken == null ? "" : spoken);
+                      webView.evaluateJavascript("if(window.__onNativeVoiceResult) window.__onNativeVoiceResult(" + quoted + ");", null);
                   }
               }
 
@@ -443,6 +455,32 @@ jobs:
                           return sb.toString();
                       } catch (Exception e) {
                           return "";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public boolean isVoiceInputAvailable() {
+                      try {
+                          Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                          return intent.resolveActivity(getPackageManager()) != null;
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public boolean startVoiceInput(String promptText) {
+                      try {
+                          Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-PS");
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar");
+                          intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+                          intent.putExtra(RecognizerIntent.EXTRA_PROMPT, (promptText == null || promptText.isEmpty()) ? "تحدث الآن (مثال: سجل على أحمد 50 شيكل)" : promptText);
+                          startActivityForResult(intent, VOICE_RECOG_REQ);
+                          return true;
+                      } catch (Exception e) {
+                          return false;
                       }
                   }
 
