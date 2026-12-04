@@ -232,6 +232,7 @@ jobs:
           cat > app/src/main/java/com/marwan/daftar/MainActivity.java << 'EOF'
           package com.marwan.daftar;
 
+          import android.accounts.AccountManager;
           import android.app.Activity;
           import android.content.ClipData;
           import android.content.ClipboardManager;
@@ -283,6 +284,7 @@ jobs:
           public class MainActivity extends AppCompatActivity {
               private static final int FILE_CHOOSER_REQ = 1001;
               private static final int VOICE_RECOG_REQ = 1002;
+              private static final int ACCOUNT_PICK_REQ = 1003;
               private static final String STATE_FILE_NAME = "daftar_state_mirror_v4.json";
               private WebView webView;
               private WebView printWebView;
@@ -434,6 +436,14 @@ jobs:
                       }
                       String quoted = JSONObject.quote(spoken == null ? "" : spoken);
                       webView.evaluateJavascript("if(window.__onNativeVoiceResult) window.__onNativeVoiceResult(" + quoted + ");", null);
+                  } else if (requestCode == ACCOUNT_PICK_REQ) {
+                      String pickedEmail = "";
+                      if (resultCode == Activity.RESULT_OK && data != null) {
+                          String accName = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+                          if (accName != null) pickedEmail = accName.trim();
+                      }
+                      String quoted = JSONObject.quote(pickedEmail);
+                      webView.evaluateJavascript("if(window.__onNativeAccountPicked) window.__onNativeAccountPicked(" + quoted + ");", null);
                   }
               }
 
@@ -455,6 +465,36 @@ jobs:
                           return sb.toString();
                       } catch (Exception e) {
                           return "";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public boolean hasGoogleAccountPicker() {
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public boolean pickGoogleAccountEmail() {
+                      try {
+                          Intent intent = AccountManager.newChooseAccountIntent(
+                              null,
+                              null,
+                              new String[]{"com.google"},
+                              "اختر بريدك الإلكتروني الشخصي",
+                              null,
+                              null,
+                              null
+                          );
+                          runOnUiThread(() -> {
+                              try {
+                                  startActivityForResult(intent, ACCOUNT_PICK_REQ);
+                              } catch (Exception ex) {
+                                  webView.evaluateJavascript("if(window.__onNativeAccountPicked) window.__onNativeAccountPicked('');", null);
+                              }
+                          });
+                          return true;
+                      } catch (Exception e) {
+                          return false;
                       }
                   }
 
