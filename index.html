@@ -1548,6 +1548,67 @@
       border-bottom: 1px solid var(--border);
     }
     .tabs { flex-wrap: wrap; }
+
+    /* Voice Input Button & Status */
+    .btn-mic {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 11px;
+      font-size: 1.15rem;
+      flex: none;
+      background: #fff;
+      color: var(--primary-dark);
+      border: 1.5px solid var(--primary-border);
+      transition: all 0.15s;
+    }
+    .btn-mic.listening {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+      animation: micPulse 1s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+    }
+    .voice-strip {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Audit Log Styling */
+    .audit-item {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      background: #fff;
+      font-size: 0.81rem;
+    }
+    .audit-item.crit {
+      border-color: var(--danger-border);
+      background: #fffafa;
+    }
+    .audit-diff {
+      margin-top: 5px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      font-size: 0.75rem;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -1686,11 +1747,16 @@
         <span>🤖 الإضافة السريعة (دين أو دفعة)</span>
       </div>
       <div class="bot-hint">
-        اكتب <b>الاسم + المبلغ أو معادلة + ملاحظة</b> (مثال: <i>أحمد 15+25+10 بضاعة</i>)، وللدفعات <i>دفع أحمد 50</i>، وللخصم <i>خصم أحمد 10</i>.
+        اكتب أو اضغط <b>🎤 وتكلم بالعامية</b> (مثال: <i>"سجّل على أبو أحمد خمسين شيكل دخان"</i> أو <i>"دفع محمد 100"</i>).
       </div>
       <div class="row">
         <input id="botInput" type="text" placeholder="أحمد 150   أو   دفع أحمد 50" enterkeyhint="done" />
+        <button type="button" id="btnVoiceBot" class="btn btn-mic" onclick="startColloquialVoiceInput()" title="إدخال صوتي بالعامية">🎤</button>
         <button class="btn btn-primary" onclick="processBot()">أضف</button>
+      </div>
+      <div id="voiceStatusStrip" class="voice-strip" hidden>
+        <span id="voiceStatusTxt">🎙️ جاري الاستماع... تكلم الآن</span>
+        <button type="button" class="btn btn-outline btn-xs" onclick="stopColloquialVoiceInput()">إيقاف</button>
       </div>
       <div id="botFeedback" class="bot-feedback"></div>
     </div>
@@ -2035,6 +2101,10 @@
         <button class="btn btn-outline" onclick="configurePin()">🔐 تعيين / إلغاء رمز PIN</button>
         <button class="btn btn-ghost" id="btnToggleBiometric" onclick="toggleBiometricSetting()">👆 البصمة: معطّلة</button>
       </div>
+      <button class="btn btn-ghost" style="width:100%; margin-bottom:10px; justify-content:space-between;" onclick="openAuditLogModal()">
+        <span>🛡️ سجل تدقيق وحماية من التلاعب (Audit Log)</span>
+        <span class="badge b-info" id="auditCountBadge">0</span>
+      </button>
       <div class="form-group" style="margin-bottom:10px;">
         <label>⏱️ القفل التلقائي بعد مدة خمول (عند تفعيل رمز PIN):</label>
         <select id="setAutoLockMin" onchange="saveAutoLockSetting()">
@@ -2491,6 +2561,29 @@
   </div>
 </div>
 
+<!-- نافذة سجل التدقيق والمراقبة (Audit Log) -->
+<div class="modal-backdrop" id="auditLogModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🛡️ سجل التدقيق والمراقبة (Audit Log)</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('auditLogModal')">✕</button>
+    </div>
+    <div id="auditChainBanner" class="cmp-strip" style="margin-bottom:8px;"></div>
+    <div class="pills" style="margin-bottom:8px;">
+      <button class="pill on" id="audTabAll" onclick="setAuditFilter('all')">الكل</button>
+      <button class="pill" id="audTabDanger" onclick="setAuditFilter('danger')">⚠️ تعديل وحذف</button>
+      <button class="pill" id="audTabAdd" onclick="setAuditFilter('add')">➕ إضافات</button>
+      <button class="pill" id="audTabSystem" onclick="setAuditFilter('system')">⚙️ الزبائن والنظام</button>
+    </div>
+    <input id="auditSearchInput" type="search" placeholder="🔍 ابحث باسم الزبون، الموظف، أو العملية..." oninput="renderAuditLogList()" style="margin-bottom:8px;" />
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button class="btn btn-ghost btn-sm" onclick="copyAuditLogReport()">📋 نسخ السجل</button>
+      <button class="btn btn-outline btn-sm" onclick="exportAuditLogCsv()">⬇️ تصدير CSV</button>
+    </div>
+    <div id="auditLogList" style="max-height:330px; overflow-y:auto;"></div>
+  </div>
+</div>
+
 <!-- منطقة الطباعة المخفية -->
 <div id="printArea"></div>
 
@@ -2560,6 +2653,7 @@ let state = {
   deletedCustIds: {},
   deletedTxIds: {},
   syncQueue: { upserts: {}, deletes: {} },
+  auditLog: [],
   customers: []
 };
 
@@ -3040,6 +3134,7 @@ function persistEncryptedStorageAsync() {
     deletedCustIds: state.deletedCustIds,
     deletedTxIds: state.deletedTxIds,
     syncQueue: state.syncQueue,
+    auditLog: state.auditLog || [],
     cloudPassphrase: state.settings.cloudPassphrase || "",
     cloudWorkspace: state.settings.cloudWorkspace || ""
   };
@@ -3186,12 +3281,14 @@ function loadState() {
         state.deletedCustIds = {};
         state.deletedTxIds = {};
         state.syncQueue = { upserts: {}, deletes: {} };
+        state.auditLog = [];
         state.settings.onboarded = true;
       } else {
         state._lockedVault = null;
         state.deletedCustIds = parsed.deletedCustIds || {};
         state.deletedTxIds = parsed.deletedTxIds || {};
         state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
+        state.auditLog = Array.isArray(parsed.auditLog) ? parsed.auditLog : [];
         let migratedTokens = false;
         state.customers = (parsed.customers || []).map(rawC => {
           const cust = ensureCustomerSchema(rawC);
@@ -4066,6 +4163,7 @@ function commitBotTx(c, type, amount, note, forceOverLimit = false) {
   c.tx.push(tx);
   state.settings.txSinceBackup = (state.settings.txSinceBackup || 0) + 1;
   lastBotUndo = { custId: c.id, txId: tx.id };
+  recordAuditEvent("add_tx", c.name, `${meta.label} سريع: ${fmt(amount)}${note ? " (" + note + ")" : ""}`, "", `${meta.short} ${fmt(amount)}`);
   saveState(c.id);
   $("botInput").value = "";
   renderAll();
@@ -4084,9 +4182,14 @@ function undoLastBot() {
   if (!lastBotUndo) return;
   const c = state.customers.find(x => x.id === lastBotUndo.custId);
   if (c) {
+    const undoneTx = c.tx.find(t => t.id === lastBotUndo.txId);
     c.tx = c.tx.filter(t => t.id !== lastBotUndo.txId);
     state.deletedTxIds[lastBotUndo.txId] = Date.now();
     if (state.settings.txSinceBackup > 0) state.settings.txSinceBackup--;
+    if (undoneTx) {
+      const um = txTypeMeta(undoneTx.type);
+      recordAuditEvent("undo_tx", c.name, `تراجع عن آخر عملية (${um.label})`, `${um.short} ${fmt(undoneTx.amount)}`, "تم الإلغاء");
+    }
     saveState(c.id);
     renderAll();
   }
@@ -4204,12 +4307,15 @@ function saveCustomerForm() {
         state.syncQueue.deletes[oldTok] = Date.now();
       }
     }
+    const beforeCust = `الاسم: ${c.name} | جوال: ${c.phone || "-"} | الحد: ${fmt(c.limit)}`;
     c.name = name;
     c.phone = full1;
     c.phone2 = full2;
     c.wa1 = full1 ? formWaState.wa1 : "";
     c.wa2 = full2 ? formWaState.wa2 : "";
     c.limit = limit;
+    const afterCust = `الاسم: ${c.name} | جوال: ${c.phone || "-"} | الحد: ${fmt(c.limit)}`;
+    recordAuditEvent("edit_cust", c.name, "تعديل بيانات الزبون أو الحد المسموح", beforeCust, afterCust);
     saveState(c.id);
     closeModal("custFormModal");
     renderAll();
@@ -4242,6 +4348,7 @@ function saveCustomerForm() {
       }] : []
     });
     state.customers.push(c);
+    recordAuditEvent("add_cust", c.name, `إضافة زبون جديد${initAmt > 0 ? " برصيد افتتاحي " + fmt(initAmt) : ""}`, "", `الحد: ${fmt(limit)}`);
     saveState(c.id);
     closeModal("custFormModal");
     renderAll();
@@ -4438,8 +4545,13 @@ function deleteTx(custId, txId) {
     onOk: () => {
       const c = state.customers.find(x => x.id === custId);
       if (!c) return;
+      const oldTx = c.tx.find(t => t.id === txId);
       c.tx = c.tx.filter(t => t.id !== txId);
       state.deletedTxIds[txId] = Date.now();
+      if (oldTx) {
+        const tm = txTypeMeta(oldTx.type);
+        recordAuditEvent("del_tx", c.name, `حذف حركة (${tm.label}) بتاريخ ${oldTx.date}`, `${tm.short} ${fmt(oldTx.amount)}${oldTx.note ? " — " + oldTx.note : ""}`, "محذوفة");
+      }
       saveState(c.id);
       renderAll();
       renderDetailModal(custId);
@@ -4469,6 +4581,7 @@ function confirmDeleteCustomer(id) {
       if (state.syncQueue.upserts) delete state.syncQueue.upserts[id];
       state.deletedCustIds[id] = Date.now();
       state.customers = state.customers.filter(x => x.id !== id);
+      recordAuditEvent("del_cust", c.name, `حذف زبون نهائياً (${c.tx.length} حركة)`, `الرصيد عند الحذف: ${fmt(bal)}`, "محذوف نهائياً");
       saveState();
       flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
       closeModal("detailModal");
@@ -4771,6 +4884,8 @@ function saveTxModal(forceOverLimit = false) {
     const tx = c.tx.find(t => t.id === txCtx.editTxId);
     if (!tx) return;
     const oldDate = tx.date;
+    const oldMeta = txTypeMeta(tx.type);
+    const beforeTxt = `${oldMeta.label} ${fmt(tx.amount)} (${oldDate}${tx.note ? " — " + tx.note : ""})`;
     tx.type = type;
     tx.amount = amount;
     tx.note = note;
@@ -4782,6 +4897,9 @@ function saveTxModal(forceOverLimit = false) {
       const parsed = Date.parse(date);
       if (!isNaN(parsed)) tx.ts = parsed + 43200000;
     }
+    const newMeta = txTypeMeta(tx.type);
+    const afterTxt = `${newMeta.label} ${fmt(tx.amount)} (${date}${note ? " — " + note : ""})`;
+    recordAuditEvent("edit_tx", c.name, "تعديل حركة مالية", beforeTxt, afterTxt);
     saveState(c.id);
     closeModal("txModal");
     renderAll();
@@ -4823,6 +4941,11 @@ function saveTxModal(forceOverLimit = false) {
   }
 
   state.settings.txSinceBackup = (state.settings.txSinceBackup || 0) + added;
+  const addMeta = txTypeMeta(type);
+  const descParts = [];
+  if (amount > 0) descParts.push(`${addMeta.label} ${fmt(amount)}`);
+  if (discAmt > 0) descParts.push(`خصم ${fmt(discAmt)}`);
+  recordAuditEvent("add_tx", c.name, `تسجيل ${descParts.join(" + ")}${note ? " (" + note + ")" : ""}`, "", descParts.join(" + "));
   saveState(c.id);
   closeModal("txModal");
   renderAll();
@@ -6398,6 +6521,7 @@ function renderSettingsPage() {
   renderThemeSwatches("themeSwatches", state.settings.themeColor || "#0f766e", setThemeColor);
   updateCloudMetaUI();
   updateBiometricUI();
+  if ($("auditCountBadge")) $("auditCountBadge").textContent = (state.auditLog || []).length;
   updateAutoLockUI();
   updateAutoUpdateUI();
   renderSettingsSubCard();
@@ -6708,6 +6832,7 @@ async function tryUnlock() {
       state.deletedCustIds = res.data.deletedCustIds || {};
       state.deletedTxIds = res.data.deletedTxIds || {};
       state.syncQueue = res.data.syncQueue || { upserts: {}, deletes: {} };
+      state.auditLog = Array.isArray(res.data.auditLog) ? res.data.auditLog : [];
       state.settings.cloudPassphrase = res.data.cloudPassphrase || "";
       state.settings.cloudWorkspace = res.data.cloudWorkspace || "";
       state._lockedVault = null;
@@ -6738,12 +6863,14 @@ function resetAllData() {
     onOk: (val) => {
       if (val.trim() !== "مسح") return showToast("لم يتم المسح");
       const nowTs = Date.now();
+      const prevCnt = state.customers.length;
       state.customers.forEach(c => {
         state.deletedCustIds[c.id] = nowTs;
         if (c.shareToken) state.syncQueue.deletes[c.shareToken] = nowTs;
       });
       state.customers = [];
       state.syncQueue.upserts = {};
+      recordAuditEvent("reset_all", "النظام", `مسح جميع بيانات الدفتر (${prevCnt} زبون)`, `${prevCnt} زبون`, "0 زبون");
       saveState();
       flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
       renderAll();
@@ -7540,6 +7667,7 @@ async function uploadEncryptedCloudBackup(forceEmpty = false) {
       },
       deletedCustIds: state.deletedCustIds || {},
       deletedTxIds: state.deletedTxIds || {},
+      auditLog: state.auditLog || [],
       customers: state.customers
     };
     const enc = await encryptJsonPayload(snapshot, creds.pass);
@@ -7602,6 +7730,7 @@ async function restoreEncryptedCloudBackup() {
         }
         state.deletedCustIds = data.deletedCustIds || {};
         state.deletedTxIds = data.deletedTxIds || {};
+        if (Array.isArray(data.auditLog)) state.auditLog = data.auditLog;
         state.syncQueue.upserts = {};
         state.customers.forEach(c => { if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now(); });
         saveState(null, true);
@@ -7655,6 +7784,12 @@ function mergeMultiDevicePayloads(remote) {
   state.customers = Array.from(map.values());
   state.deletedCustIds = delCusts;
   state.deletedTxIds = delTxs;
+
+  const audMap = new Map();
+  [...(state.auditLog || []), ...(remote.auditLog || [])].forEach(item => {
+    if (item && item.id && !audMap.has(item.id)) audMap.set(item.id, item);
+  });
+  state.auditLog = Array.from(audMap.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 250);
 }
 
 async function syncMultiDeviceNow(manual = false) {
@@ -7695,6 +7830,7 @@ async function syncMultiDeviceNow(manual = false) {
       by: state.settings.deviceUser || "",
       deletedCustIds: state.deletedCustIds || {},
       deletedTxIds: state.deletedTxIds || {},
+      auditLog: state.auditLog || [],
       customers: state.customers
     };
     const enc = await encryptJsonPayload(mergedPayload, pass);
@@ -8906,6 +9042,422 @@ async function checkAppUpdates(manual = false) {
 
 function downloadAppUpdateNow(url) {
   openExternalLink(url || UPDATE_APK_URL);
+}
+
+/* ==================== 8. Tamper-Evident Employee Audit Log ==================== */
+let auditFilterMode = "all";
+
+function computeAuditEntryHash(entry, prevHash) {
+  const payload = [
+    "DFTR_AUD_V1",
+    prevHash || "GENESIS",
+    entry.id || "",
+    String(entry.ts || 0),
+    entry.action || "",
+    entry.custName || "",
+    entry.summary || "",
+    entry.before || "",
+    entry.after || "",
+    entry.by || ""
+  ].join("|");
+  let h1 = 0x811c9dc5, h2 = 0x243f6a88;
+  for (let i = 0; i < payload.length; i++) {
+    const ch = payload.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i * 11), 0x85ebca6b) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+
+function recordAuditEvent(action, custName, summary, before = "", after = "") {
+  if (!Array.isArray(state.auditLog)) state.auditLog = [];
+  const prevHash = state.auditLog.length > 0 ? (state.auditLog[0].hash || "GENESIS") : "GENESIS";
+  const now = new Date();
+  const actorName = (state.settings && state.settings.deviceUser) ? state.settings.deviceUser.trim() : "الجهاز الرئيسي";
+  const devShort = (state.subscription && state.subscription.deviceId) ? state.subscription.deviceId : "";
+  const entry = {
+    id: uid("aud"),
+    ts: Date.now(),
+    date: todayStr(),
+    time: now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    action,
+    custName: String(custName || "").trim(),
+    summary: String(summary || "").trim(),
+    before: String(before || "").trim(),
+    after: String(after || "").trim(),
+    by: devShort ? `${actorName} (${devShort})` : actorName,
+    prevHash,
+    hash: ""
+  };
+  entry.hash = computeAuditEntryHash(entry, prevHash);
+  state.auditLog.unshift(entry);
+  if (state.auditLog.length > 250) state.auditLog.length = 250;
+  if ($("auditCountBadge")) $("auditCountBadge").textContent = state.auditLog.length;
+}
+
+function verifyAuditChainIntegrity() {
+  const list = state.auditLog || [];
+  if (list.length <= 1) return true;
+  for (let i = 0; i < list.length - 1; i++) {
+    const cur = list[i];
+    const older = list[i + 1];
+    if (cur.prevHash !== older.hash) return false;
+    if (computeAuditEntryHash(cur, cur.prevHash) !== cur.hash) return false;
+  }
+  return true;
+}
+
+function openAuditLogModal() {
+  if (state.settings.pin) {
+    uiDialog({
+      title: "🔐 حماية سجل التدقيق",
+      msg: "أدخل رمز PIN الخاص بصاحب المحل لفتح سجل التدقيق والمراقبة:",
+      input: true,
+      placeholder: "رمز PIN",
+      okText: "فتح السجل",
+      cancelText: "إلغاء",
+      onOk: (val) => {
+        if (hashPin(normalizeDigits(val)) !== state.settings.pin) {
+          return showToast("❌ رمز PIN غير صحيح");
+        }
+        auditFilterMode = "all";
+        $("auditSearchInput").value = "";
+        renderAuditLogList();
+        openModal("auditLogModal");
+      }
+    });
+    return;
+  }
+  auditFilterMode = "all";
+  $("auditSearchInput").value = "";
+  renderAuditLogList();
+  openModal("auditLogModal");
+}
+
+function setAuditFilter(mode) {
+  auditFilterMode = mode;
+  $("audTabAll").classList.toggle("on", mode === "all");
+  $("audTabDanger").classList.toggle("on", mode === "danger");
+  $("audTabAdd").classList.toggle("on", mode === "add");
+  $("audTabSystem").classList.toggle("on", mode === "system");
+  renderAuditLogList();
+}
+
+function auditActionBadge(action) {
+  if (action === "del_tx" || action === "del_cust" || action === "reset_all") return { cls: "b-neg", lbl: "🗑️ حذف", crit: true };
+  if (action === "edit_tx" || action === "undo_tx") return { cls: "b-warn", lbl: "✏️ تعديل/تراجع", crit: true };
+  if (action === "add_tx") return { cls: "b-pos", lbl: "➕ حركة مالية", crit: false };
+  if (action === "add_cust" || action === "edit_cust") return { cls: "b-info", lbl: "👤 زبون", crit: false };
+  return { cls: "b-mu", lbl: "⚙️ نظام", crit: false };
+}
+
+function renderAuditLogList() {
+  setAuditFilterButtonsOnly();
+  const intact = verifyAuditChainIntegrity();
+  const banner = $("auditChainBanner");
+  if (banner) {
+    banner.innerHTML = intact
+      ? `<span style="color:#15803d; font-weight:800;">✅ سلسلة السجل سليمة ومحمية ضد التلاعب (${(state.auditLog || []).length} سجل)</span>`
+      : `<span style="color:#dc2626; font-weight:800;">⚠️ تنبيه: تم اكتشاف فجوة أو تعديل غير مصرح به في سلسلة السجل!</span>`;
+  }
+
+  const q = normAr($("auditSearchInput").value || "");
+  const list = (state.auditLog || []).filter(item => {
+    if (auditFilterMode === "danger" && !["edit_tx", "del_tx", "undo_tx", "del_cust", "reset_all"].includes(item.action)) return false;
+    if (auditFilterMode === "add" && item.action !== "add_tx") return false;
+    if (auditFilterMode === "system" && !["add_cust", "edit_cust", "del_cust", "reset_all"].includes(item.action)) return false;
+    if (!q) return true;
+    const hay = normAr(`${item.custName} ${item.summary} ${item.by} ${item.before} ${item.after}`);
+    return hay.includes(q);
+  });
+
+  const box = $("auditLogList");
+  if (!list.length) {
+    box.innerHTML = `<p class="mu" style="text-align:center; padding:22px;">لا توجد سجلات مطابقة حالياً.</p>`;
+    return;
+  }
+
+  box.innerHTML = list.map(item => {
+    const b = auditActionBadge(item.action);
+    const diffHtml = (item.before || item.after) ? `
+      <div class="audit-diff">
+        ${item.before ? `<div><span class="mu">قبل:</span> ${esc(item.before)}</div>` : ""}
+        ${item.after ? `<div><span class="mu">بعد:</span> <b>${esc(item.after)}</b></div>` : ""}
+      </div>` : "";
+    return `
+      <div class="audit-item ${b.crit ? "crit" : ""}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+          <div>
+            <span class="badge ${b.cls}">${b.lbl}</span>
+            <b style="margin-inline-start:4px;">${esc(item.custName)}</b>
+          </div>
+          <span class="mu" style="font-size:0.72rem;">📅 ${esc(item.date)} • 🕒 ${esc(item.time)}</span>
+        </div>
+        <div style="font-weight:700; color:var(--text);">${esc(item.summary)}</div>
+        ${diffHtml}
+        <div class="mu" style="font-size:0.71rem; margin-top:4px;">👤 المنفّذ: <b>${esc(item.by)}</b></div>
+      </div>
+    `;
+  }).join("");
+}
+
+function setAuditFilterButtonsOnly() {
+  $("audTabAll").classList.toggle("on", auditFilterMode === "all");
+  $("audTabDanger").classList.toggle("on", auditFilterMode === "danger");
+  $("audTabAdd").classList.toggle("on", auditFilterMode === "add");
+  $("audTabSystem").classList.toggle("on", auditFilterMode === "system");
+}
+
+function copyAuditLogReport() {
+  const list = (state.auditLog || []).slice(0, 60);
+  if (!list.length) return showToast("لا توجد سجلات لنسخها");
+  const lines = [`🛡️ سجل التدقيق والمراقبة — ${state.settings.shopName} (${todayStr()})`];
+  list.forEach(item => {
+    lines.push(`• [${item.date} ${item.time}] ${item.custName}: ${item.summary} — (${item.by})`);
+  });
+  copyToClipboardSmart(lines.join("\n"), "📋 تم نسخ سجل التدقيق");
+}
+
+function exportAuditLogCsv() {
+  const list = state.auditLog || [];
+  if (!list.length) return showToast("لا توجد سجلات للتصدير");
+  const rows = [["التاريخ", "الوقت", "نوع العملية", "الزبون", "التفاصيل", "قبل التعديل", "بعد التعديل", "المنفّذ / الجهاز"]];
+  list.forEach(item => {
+    rows.push([item.date, item.time, auditActionBadge(item.action).lbl, item.custName, item.summary, item.before, item.after, item.by]);
+  });
+  const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  triggerSmartFileDownload(blob, `سجل_التدقيق_${todayStr()}.csv`, "text/csv;charset=utf-8;");
+  showToast("⬇️ تم تصدير سجل التدقيق");
+}
+
+/* ==================== 9. Colloquial Arabic Voice Input Engine ==================== */
+let webSpeechRecog = null;
+let isVoiceListening = false;
+
+function arabicWordsToNumberText(input) {
+  let s = toEnglishDigits(input);
+
+  const thousandsMap = { "الفين": 2000, "ألفين": 2000, "الف": 1000, "ألف": 1000 };
+  const hundredsMap = {
+    "تسعمية": 900, "تسعميه": 900, "تسعمائة": 900,
+    "تمنمية": 800, "تمنميه": 800, "ثمانمية": 800, "ثمانمائة": 800,
+    "سبعمية": 700, "سبعميه": 700, "سبعمائة": 700,
+    "ستمية": 600, "ستميه": 600, "ستمائة": 600,
+    "خمسمية": 500, "خمسميه": 500, "خمسمائة": 500,
+    "اربعمية": 400, "اربعميه": 400, "أربعمية": 400, "أربعمائة": 400,
+    "تلتمية": 300, "تلتميه": 300, "ثلاثمية": 300, "ثلاثمائة": 300,
+    "ميتين": 200, "مائتين": 200, "مئتين": 200,
+    "مية": 100, "ميه": 100, "مائة": 100, "مئة": 100
+  };
+  const tensMap = {
+    "تسعين": 90, "تمانين": 80, "ثمانين": 80, "سبعين": 70, "ستين": 60,
+    "خمسين": 50, "اربعين": 40, "أربعين": 40, "تلاتين": 30, "ثلاثين": 30, "عشرين": 20
+  };
+  const teensMap = {
+    "تسعتاشر": 19, "تسعطعش": 19, "تسعة عشر": 19,
+    "تمنتاشر": 18, "تمنطعش": 18, "ثمانية عشر": 18,
+    "سبعتاشر": 17, "سبعطعش": 17, "سبعة عشر": 17,
+    "ستاشر": 16, "سطعش": 16, "ستة عشر": 16,
+    "خمستاشر": 15, "خمسطعش": 15, "خمسة عشر": 15,
+    "اربعتاشر": 14, "اربعطعش": 14, "أربعة عشر": 14,
+    "تلتاشر": 13, "تلطعش": 13, "ثلاثة عشر": 13,
+    "اتناشر": 12, "طناشر": 12, "اثنا عشر": 12,
+    "حداشر": 11, "احداشر": 11, "أحد عشر": 11,
+    "عشرة": 10, "عشره": 10
+  };
+  const unitsMap = {
+    "تسعة": 9, "تسعه": 9, "تسع": 9,
+    "تمانية": 8, "تمانيه": 8, "ثمانية": 8, "ثمانيه": 8,
+    "سبعة": 7, "سبعه": 7, "سبع": 7,
+    "ستة": 6, "سته": 6, "ست": 6,
+    "خمسة": 5, "خمسه": 5, "خمس": 5,
+    "اربعة": 4, "اربعه": 4, "أربعة": 4, "أربعه": 4, "اربع": 4,
+    "تلاتة": 3, "تلاته": 3, "ثلاثة": 3, "ثلاثه": 3, "تلات": 3, "ثلاث": 3,
+    "اتنين": 2, "اثنين": 2, "تنين": 2,
+    "واحد": 1, "واحدة": 1, "وحده": 1
+  };
+
+  const tokens = s.split(/\s+/);
+  const out = [];
+  let acc = 0;
+  let inNum = false;
+
+  const flushAcc = () => {
+    if (inNum) {
+      out.push(String(Math.round(acc * 100) / 100));
+      acc = 0;
+      inNum = false;
+    }
+  };
+
+  for (let i = 0; i < tokens.length; i++) {
+    let tok = tokens[i];
+    let bare = tok.replace(/^و(?=.{2,})/, "");
+    if (/^\d+(?:\.\d+)?$/.test(bare)) {
+      acc += parseFloat(bare);
+      inNum = true;
+      continue;
+    }
+    if (bare in thousandsMap) { acc += thousandsMap[bare]; inNum = true; continue; }
+    if (bare in hundredsMap) { acc += hundredsMap[bare]; inNum = true; continue; }
+    if (bare in tensMap) { acc += tensMap[bare]; inNum = true; continue; }
+    if (bare in teensMap) { acc += teensMap[bare]; inNum = true; continue; }
+    if (bare in unitsMap) { acc += unitsMap[bare]; inNum = true; continue; }
+    if (inNum && (bare === "نص" || bare === "نصف")) { acc += 0.5; continue; }
+    if (inNum && bare === "ربع") { acc += 0.25; continue; }
+    flushAcc();
+    out.push(tok);
+  }
+  flushAcc();
+  return out.join(" ");
+}
+
+function parseColloquialVoiceText(rawSpeech) {
+  let txt = String(rawSpeech || "").trim();
+  if (!txt) return "";
+
+  let modePrefix = "";
+  if (/(دفعلي|دفع لي|دفع|دفعة|دفعه|سدد|سد|اعطاني|أعطاني|وصلني|قبضت|قبض|حول|حوّل)/.test(txt)) {
+    modePrefix = "دفع ";
+  } else if (/(خصمتله|خصمت له|خصم|سماح|سامحته|حسم)/.test(txt)) {
+    modePrefix = "خصم ";
+  }
+
+  // Strip colloquial command openers & payment/discount verbs
+  txt = txt
+    .replace(/^(?:لو سمحت|يا سيدي|بدي|ابغى|عايز)?\s*(?:سجل|سجّل|سجلي|اكتب|اكتبلي|حط|حطلي|ضف|ضيف|نزل)\s+(?:على|علي|لـ|ل|حساب|عند)?\s*/i, "")
+    .replace(/^(?:دفعلي|دفع لي|دفع|دفعة|دفعه|سدد|سد|اعطاني|أعطاني|وصلني|قبضت|قبض|حول|حوّل|خصمتله|خصمت له|خصم|سماح|سامحته|حسم)\s+(?:من|لـ|ل|الزبون)?\s*/i, "")
+    .replace(/\b(?:دفعلي|دفع لي|دفع|دفعة|دفعه|سدد|سد|اعطاني|أعطاني|وصلني|قبضت|قبض|حول|حوّل|خصمتله|خصمت له|خصم|سماح|سامحته|حسم)\b/g, " ")
+    .replace(/\b(?:دين|حساب|مبلغ|بقيمة|بمبلغ|عليه|له|منه)\b/g, " ");
+
+  // Convert spoken Arabic number words to digits
+  txt = arabicWordsToNumberText(txt);
+
+  // Remove currency words
+  txt = txt.replace(/\b(?:شيكل|شواكل|شواقل|ليرة|ليره|ليرات|دينار|دنانير|دولار)\b/g, " ");
+  txt = txt.replace(/\s+/g, " ").trim();
+
+  // Rearrange if number came before customer name (e.g. "50 أحمد دخان" -> "أحمد 50 دخان")
+  const numFirst = txt.match(/^([0-9]+(?:\.[0-9]+)?)\s+(.+)$/);
+  if (numFirst) {
+    const amt = numFirst[1];
+    const restTokens = numFirst[2].split(/\s+/);
+    // Match against known customer names first
+    let matchedCust = null;
+    for (let len = Math.min(3, restTokens.length); len >= 1; len--) {
+      const cand = restTokens.slice(0, len).join(" ");
+      if (state.customers.some(c => normAr(c.name).includes(normAr(cand)))) {
+        matchedCust = cand;
+        const notePart = restTokens.slice(len).join(" ");
+        txt = `${matchedCust} ${amt}${notePart ? " " + notePart : ""}`;
+        break;
+      }
+    }
+    if (!matchedCust) {
+      const firstWord = restTokens[0];
+      const remNote = restTokens.slice(1).join(" ");
+      txt = `${firstWord} ${amt}${remNote ? " " + remNote : ""}`;
+    }
+  }
+
+  return (modePrefix + txt).replace(/\s+/g, " ").trim();
+}
+
+function setVoiceUiState(listening, statusText = "") {
+  isVoiceListening = listening;
+  const btn = $("btnVoiceBot");
+  const strip = $("voiceStatusStrip");
+  if (btn) btn.classList.toggle("listening", listening);
+  if (strip) {
+    strip.hidden = !listening;
+    if (statusText) $("voiceStatusTxt").textContent = statusText;
+  }
+}
+
+function handleRecognizedVoiceSpeech(transcript) {
+  setVoiceUiState(false);
+  const raw = String(transcript || "").trim();
+  if (!raw) {
+    showToast("⚠️ لم يتم التقاط صوت واضح — حاول مجدداً");
+    return;
+  }
+  const formatted = parseColloquialVoiceText(raw);
+  $("botInput").value = formatted;
+  showToast(`🎤 سمعت: "${raw}"`);
+  processBot();
+}
+
+function startColloquialVoiceInput() {
+  if (isVoiceListening) {
+    stopColloquialVoiceInput();
+    return;
+  }
+
+  // 1) Native Android Speech Recognizer Bridge (works reliably inside APK WebView)
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.startVoiceInput === "function") {
+      window.__onNativeVoiceResult = function(spokenText) {
+        handleRecognizedVoiceSpeech(spokenText);
+      };
+      setVoiceUiState(true, "🎙️ جاري الاستماع عبر الأندرويد...");
+      const started = window.AndroidBridge.startVoiceInput("تكلم بالعامية (مثال: سجل على أحمد 50 شيكل دخان)");
+      if (started) return;
+      setVoiceUiState(false);
+    }
+  } catch (_) {
+    setVoiceUiState(false);
+  }
+
+  // 2) Web Speech API fallback (Chrome / Edge / Mobile Browser)
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showToast("⚠️ الإدخال الصوتي غير مدعوم في هذا المتصفح — يعمل في تطبيق الأندرويد وChrome");
+    return;
+  }
+
+  try {
+    webSpeechRecog = new SpeechRec();
+    webSpeechRecog.lang = "ar-PS";
+    webSpeechRecog.interimResults = false;
+    webSpeechRecog.maxAlternatives = 1;
+
+    webSpeechRecog.onstart = () => {
+      setVoiceUiState(true, "🎙️ جاري الاستماع... مثلاً: «سجّل على أبو أحمد خمسين شيكل»");
+    };
+    webSpeechRecog.onresult = (event) => {
+      const spoken = (event.results && event.results[0] && event.results[0][0])
+        ? event.results[0][0].transcript
+        : "";
+      handleRecognizedVoiceSpeech(spoken);
+    };
+    webSpeechRecog.onerror = (ev) => {
+      setVoiceUiState(false);
+      const err = (ev && ev.error) || "";
+      if (err === "not-allowed") {
+        showToast("⚠️ يرجى السماح بصلاحية الميكروفون من إعدادات المتصفح");
+      } else if (err !== "aborted") {
+        showToast("⚠️ تعذّر التقاط الصوت — تأكد من اتصال الإنترنت أو الميكروفون");
+      }
+    };
+    webSpeechRecog.onend = () => {
+      setVoiceUiState(false);
+    };
+    webSpeechRecog.start();
+  } catch (_) {
+    setVoiceUiState(false);
+    showToast("⚠️ تعذّر تشغيل الميكروفون");
+  }
+}
+
+function stopColloquialVoiceInput() {
+  setVoiceUiState(false);
+  try {
+    if (webSpeechRecog) {
+      webSpeechRecog.abort();
+      webSpeechRecog = null;
+    }
+  } catch (_) {}
 }
 
 /* ==================== App Bootstrap ==================== */
