@@ -249,6 +249,7 @@ jobs:
           import android.print.PrintDocumentAdapter;
           import android.print.PrintManager;
           import android.provider.MediaStore;
+          import android.provider.Settings;
           import android.util.Base64;
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
@@ -270,6 +271,7 @@ jobs:
           import java.io.FileOutputStream;
           import java.io.OutputStream;
           import java.nio.charset.StandardCharsets;
+          import java.security.MessageDigest;
           import java.security.SecureRandom;
           import javax.crypto.Cipher;
           import javax.crypto.Mac;
@@ -424,6 +426,26 @@ jobs:
               }
 
               public class AndroidBridge {
+                  @JavascriptInterface
+                  public String getHardwareDeviceId() {
+                      try {
+                          String androidId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+                          if (androidId == null) androidId = "";
+                          String raw = "DFTR_HW_V1|" + androidId + "|" + Build.BRAND + "|" + Build.MODEL + "|" + Build.DEVICE + "|" + Build.HARDWARE;
+                          MessageDigest md = MessageDigest.getInstance("SHA-256");
+                          byte[] hash = md.digest(raw.getBytes(StandardCharsets.UTF_8));
+                          String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                          StringBuilder sb = new StringBuilder("DEV-");
+                          for (int i = 0; i < 10; i++) {
+                              int idx = (hash[i] & 0xFF) % alphabet.length();
+                              sb.append(alphabet.charAt(idx));
+                          }
+                          return sb.toString();
+                      } catch (Exception e) {
+                          return "";
+                      }
+                  }
+
                   @JavascriptInterface
                   public boolean openExternalUrl(String url) {
                       if (url == null || url.isEmpty()) return false;
