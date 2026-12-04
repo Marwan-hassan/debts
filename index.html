@@ -1604,7 +1604,7 @@
       </div>
     </div>
 
-    <div class="sub-or-divider"><span>أو فعّل بكود اشتراك</span></div>
+    <div id="subOrDivider" class="sub-or-divider"><span>أو فعّل بكود اشتراك</span></div>
 
     <input id="subCodeInput" type="text" dir="ltr" placeholder="أدخل كود التفعيل: M1-XXXX-XXXX-XXXX" autocomplete="off" style="text-align:center; font-size:0.95rem; font-weight:900; letter-spacing:1px; text-transform:uppercase;" />
     <button id="subActivateBtn" class="btn btn-primary" style="width:100%; margin-top:9px; padding:11px;" onclick="activateSubscriptionCode()">✅ تفعيل الكود والدخول</button>
@@ -2554,6 +2554,7 @@ let state = {
     lastCode: "",
     email: "",
     trialUsed: false,
+    syncedToServer: false,
     sig: ""
   },
   deletedCustIds: {},
@@ -2647,9 +2648,80 @@ function toEnglishDigits(str) {
     .replace(/٬/g, "");
 }
 
-function fmt(n) {
+function safeId(s) {
+  return String(s == null ? "" : s).replace(/[^A-Za-z0-9_-]/g, "");
+}
+
+function fmt(n, cur = null) {
   const num = Number(n) || 0;
-  return (Math.round(num * 100) / 100).toLocaleString("en-US") + " ₪";
+  const sym = cur || (state.settings && state.settings.cur) || "₪";
+  return (Math.round(num * 100) / 100).toLocaleString("en-US") + " " + sym;
+}
+
+function openExternalLink(url) {
+  if (!url) return;
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === "function") {
+      if (window.AndroidBridge.openExternalUrl(url)) return;
+    }
+  } catch (_) {}
+  if (/^(tel:|sms:)/i.test(url)) {
+    location.href = url;
+  } else {
+    window.open(url, "_blank");
+  }
+}
+
+function copyToClipboardSmart(text, toastMsg = "📋 تم النسخ") {
+  const str = String(text == null ? "" : text);
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+      if (window.AndroidBridge.copyToClipboard(str)) {
+        if (toastMsg) showToast(toastMsg);
+        return;
+      }
+    }
+  } catch (_) {}
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(str)
+      .then(() => { if (toastMsg) showToast(toastMsg); })
+      .catch(() => fallbackLegacyCopy(str, toastMsg));
+    return;
+  }
+  fallbackLegacyCopy(str, toastMsg);
+}
+
+function fallbackLegacyCopy(str, toastMsg) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = str;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, str.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if (ok) {
+      if (toastMsg) showToast(toastMsg);
+      return;
+    }
+  } catch (_) {}
+  uiDialog({ title: "📋 انسخ النص التالي", msg: str, okText: "إغلاق" });
+}
+
+function triggerSmartPrint(bodyHtml, jobName = "كشف حساب") {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.printHtml === "function") {
+      const prim = (state.settings && state.settings.themeColor) || "#0f766e";
+      const docHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><style>:root{--primary:${prim};}*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif;}body{margin:16px;color:#0f172a;background:#fff;line-height:1.5;}.stmt-page-break{page-break-after:always;break-after:page;}.stmt-page-break:last-child{page-break-after:auto;break-after:auto;}table{width:100%;border-collapse:collapse;}</style></head><body>${bodyHtml}</body></html>`;
+      window.AndroidBridge.printHtml(jobName, docHtml);
+      return;
+    }
+  } catch (_) {}
+  $("printArea").innerHTML = bodyHtml;
+  window.print();
 }
 
 function showToast(msg) {
@@ -2884,33 +2956,85 @@ async function deriveLocalPinKey(pinStr, saltBytes) {
   );
 }
 
+let runtimePinSecretStr = null;
+
+function persistRawStringToStores(jsonStr) {
+  if (!jsonStr) return;
+  try { localStorage.setItem(STORAGE_KEY, jsonStr); } catch (_) {}
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveNativeState === "function") {
+      window.AndroidBridge.saveNativeState(jsonStr);
+    }
+  } catch (_) {}
+}
+
+function readRawStringFromStores() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+  if (raw && raw.length > 2) return raw;
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.loadNativeState === "function") {
+      const nativeRaw = window.AndroidBridge.loadNativeState();
+      if (nativeRaw && nativeRaw.length > 2) {
+        try { localStorage.setItem(STORAGE_KEY, nativeRaw); } catch (_) {}
+        return nativeRaw;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+function hasNativeAesBridge() {
+  return !!(window.AndroidBridge &&
+    typeof window.AndroidBridge.encryptAesGcm === "function" &&
+    typeof window.AndroidBridge.decryptAesGcm === "function");
+}
+
 async function encryptLocalVault(secretObj, cryptoKey, saltB64) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plain = new TextEncoder().encode(JSON.stringify(secretObj));
-  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, plain);
-  return {
-    v: 1,
-    alg: "AES-256-GCM",
-    salt: saltB64,
-    iv: bytesToB64(iv),
-    ct: bytesToB64(new Uint8Array(cipherBuf))
-  };
+  if (cryptoKey && window.crypto && crypto.subtle) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plain = new TextEncoder().encode(JSON.stringify(secretObj));
+    const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, plain);
+    return {
+      v: 1,
+      alg: "AES-256-GCM",
+      salt: saltB64,
+      iv: bytesToB64(iv),
+      ct: bytesToB64(new Uint8Array(cipherBuf))
+    };
+  }
+  if (runtimePinSecretStr && hasNativeAesBridge()) {
+    const resStr = window.AndroidBridge.encryptAesGcm(JSON.stringify(secretObj), "DFTR_LOCAL_PIN::" + runtimePinSecretStr, 120000);
+    if (resStr) return JSON.parse(resStr);
+  }
+  throw new Error("NO_WEBCRYPTO");
 }
 
 async function decryptLocalVault(vault, pinStr) {
-  const salt = b64ToBytes(vault.salt);
-  const iv = b64ToBytes(vault.iv);
-  const ct = b64ToBytes(vault.ct);
-  const key = await deriveLocalPinKey(pinStr, salt);
-  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
-  return {
-    key,
-    data: JSON.parse(new TextDecoder().decode(plainBuf))
-  };
+  if (window.crypto && crypto.subtle) {
+    const salt = b64ToBytes(vault.salt);
+    const iv = b64ToBytes(vault.iv);
+    const ct = b64ToBytes(vault.ct);
+    const key = await deriveLocalPinKey(pinStr, salt);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+    return {
+      key,
+      data: JSON.parse(new TextDecoder().decode(plainBuf))
+    };
+  }
+  if (hasNativeAesBridge()) {
+    const plain = window.AndroidBridge.decryptAesGcm(JSON.stringify(vault), "DFTR_LOCAL_PIN::" + pinStr, 120000);
+    if (!plain) throw new Error("DECRYPT_FAIL");
+    return {
+      key: null,
+      data: JSON.parse(plain)
+    };
+  }
+  throw new Error("NO_WEBCRYPTO");
 }
 
 function persistEncryptedStorageAsync() {
-  if (!state.settings.pin || !runtimePinCryptoKey || !state.settings.pinSalt) return;
+  if (!state.settings.pin || (!runtimePinCryptoKey && !runtimePinSecretStr)) return;
   const secretSlice = {
     customers: state.customers,
     deletedCustIds: state.deletedCustIds,
@@ -2919,30 +3043,38 @@ function persistEncryptedStorageAsync() {
     cloudPassphrase: state.settings.cloudPassphrase || "",
     cloudWorkspace: state.settings.cloudWorkspace || ""
   };
-  encryptLocalVault(secretSlice, runtimePinCryptoKey, state.settings.pinSalt)
+  encryptLocalVault(secretSlice, runtimePinCryptoKey, state.settings.pinSalt || "")
     .then(vault => {
+      if (vault && vault.salt) state.settings.pinSalt = vault.salt;
       const shell = {
         encrypted: true,
         settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "" }),
         subscription: state.subscription,
         vault
       };
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(shell)); } catch (_) {}
+      persistRawStringToStores(JSON.stringify(shell));
     })
     .catch(() => {});
 }
 
 function writeRawStorageSnapshot() {
-  if (state.settings.pin && runtimePinCryptoKey && state.settings.pinSalt) {
+  if (state.settings.pin && (runtimePinCryptoKey || runtimePinSecretStr)) {
     persistEncryptedStorageAsync();
     return;
   }
-  if (state._lockedVault) return;
-  try {
-    const cleanCopy = Object.assign({}, state);
-    delete cleanCopy._lockedVault;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanCopy));
-  } catch (_) {}
+  if (state._lockedVault) {
+    const shell = {
+      encrypted: true,
+      settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "" }),
+      subscription: state.subscription,
+      vault: state._lockedVault
+    };
+    persistRawStringToStores(JSON.stringify(shell));
+    return;
+  }
+  const cleanCopy = Object.assign({}, state);
+  delete cleanCopy._lockedVault;
+  persistRawStringToStores(JSON.stringify(cleanCopy));
 }
 
 let fbAuthInFlight = null;
@@ -3038,7 +3170,7 @@ async function fbAuthFetch(url, options = {}, timeoutMs = 10000) {
 /* ==================== Storage & Migration ==================== */
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readRawStringFromStores();
     if (raw) {
       const parsed = JSON.parse(raw);
       state.settings = Object.assign({}, state.settings, parsed.settings || {});
@@ -4232,11 +4364,7 @@ function copyCustomerLink(id) {
   if (!c) return;
   if (!c.shareEnabled) return showToast("⏸️ الرابط موقوف حالياً — فعّله أولاً لنسخه");
   const url = buildCustomerLink(c);
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => showToast("📋 تم نسخ رابط الزبون الدائم"));
-  } else {
-    prompt("انسخ الرابط:", url);
-  }
+  copyToClipboardSmart(url, "📋 تم نسخ رابط الزبون الدائم");
 }
 
 function toggleCustomerShare(id) {
@@ -4719,12 +4847,12 @@ function quickCallCustomer(id) {
       msg: `اختر أي رقم تريد الاتصال به للزبون ${c.name}:`,
       okText: formatPhonePretty(c.phone),
       cancelText: formatPhonePretty(c.phone2),
-      onOk: () => { location.href = "tel:+" + c.phone; },
-      onCancel: () => { location.href = "tel:+" + c.phone2; }
+      onOk: () => { openExternalLink("tel:+" + c.phone); },
+      onCancel: () => { openExternalLink("tel:+" + c.phone2); }
     });
     return;
   }
-  location.href = "tel:+" + (c.phone || c.phone2);
+  openExternalLink("tel:+" + (c.phone || c.phone2));
 }
 
 function openSendMsgModal(custId, mode) {
@@ -4786,10 +4914,10 @@ function dispatchSingleMessage() {
   const msg = $("msgBodyTxt").value;
   if (!phone) return;
   if (msgCtx.chan === "wa") {
-    window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg), "_blank");
+    openExternalLink("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg));
   } else {
     const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-    location.href = `sms:+${phone}${sep}body=${encodeURIComponent(msg)}`;
+    openExternalLink(`sms:+${phone}${sep}body=${encodeURIComponent(msg)}`);
   }
   closeModal("sendMsgModal");
 }
@@ -4913,7 +5041,7 @@ function sendBulkSmsNow() {
   }).filter(Boolean);
   const msg = $("bulkMsgTxt").value.trim();
   const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-  location.href = `sms:${phones.join(",")}${sep}body=${encodeURIComponent(msg)}`;
+  openExternalLink(`sms:${phones.join(",")}${sep}body=${encodeURIComponent(msg)}`);
 }
 
 function startBulkWaQueue() {
@@ -4936,7 +5064,7 @@ function sendNextBulkWa() {
   const msg = $("bulkMsgTxt").value.trim().replace(/عزيزنا الزبون/g, "عزيزي " + c.name);
   bulkCtx.waIdx++;
   $("bulkWaStatus").textContent = `تم فتح واتساب لـ (${c.name}) — ${bulkCtx.waIdx} من ${bulkCtx.waQueue.length}`;
-  window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg), "_blank");
+  openExternalLink("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg));
 }
 
 function stopBulkWa() {
@@ -5019,14 +5147,12 @@ function buildStatementHtml(c, portalObj = null) {
 function printCurrentStatement() {
   const c = state.customers.find(x => x.id === stmtCustomerId);
   if (!c) return;
-  $("printArea").innerHTML = buildStatementHtml(c);
-  window.print();
+  triggerSmartPrint(buildStatementHtml(c), "كشف_حساب_" + c.name);
 }
 
 function printPortalStatement() {
   if (!portalPayload) return;
-  $("printArea").innerHTML = buildStatementHtml(null, portalPayload);
-  window.print();
+  triggerSmartPrint(buildStatementHtml(null, portalPayload), "كشف_حساب_" + (portalPayload.customerName || "الزبون"));
 }
 
 function downloadStatementPng(customPayload = null) {
@@ -5311,11 +5437,7 @@ function copyComparisonReport() {
     `• الفترة الثانية: ${bS} إلى ${bE}`,
     `  ديون: ${fmt(b.debt)} | تحصيلات: ${fmt(b.pay)} | صافي: ${fmt(b.net)} | نسبة التحصيل: ${b.rate}%`
   ].join("\n");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast("📋 تم نسخ ملخص المقارنة"));
-  } else {
-    prompt("انسخ ملخص المقارنة:", txt);
-  }
+  copyToClipboardSmart(txt, "📋 تم نسخ ملخص المقارنة");
 }
 
 function dateShiftStr(baseDateStr, deltaDays) {
@@ -5523,11 +5645,7 @@ function copyPeriodReport(kind) {
     `• الصافي: ${netTxt}`,
     `• نسبة التحصيل: ${rateTxt}`
   ].join("\n");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => showToast("📋 تم نسخ ملخص التقرير"));
-  } else {
-    prompt("انسخ التقرير:", text);
-  }
+  copyToClipboardSmart(text, "📋 تم نسخ ملخص التقرير");
 }
 
 function renderDailyLog() {
@@ -5587,11 +5705,7 @@ function copyDailySummary() {
     });
   });
   const text = lines.join("\n");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => showToast("📋 تم نسخ ملخص اليوم"));
-  } else {
-    prompt("انسخ ملخص اليوم:", text);
-  }
+  copyToClipboardSmart(text, "📋 تم نسخ ملخص اليوم");
 }
 
 /* ==================== 100% Offline Pure-JS QR Code Generator (ISO/IEC 18004, EC-M, V1-15) ==================== */
@@ -5980,8 +6094,7 @@ function printQrCard() {
   if (!c) return;
   const cv = buildQrCardCanvas(c);
   const dataUrl = cv.toDataURL("image/png");
-  $("printArea").innerHTML = `<div style="text-align:center; padding-top:20px;"><img src="${dataUrl}" style="max-width:380px; width:100%; border:1px solid #ccc; border-radius:12px;" /></div>`;
-  window.print();
+  triggerSmartPrint(`<div style="text-align:center; padding-top:20px;"><img src="${dataUrl}" style="max-width:380px; width:100%; border:1px solid #ccc; border-radius:12px;" /></div>`, "QR_" + c.name);
 }
 
 /* ==================== Bulk Manage Page (Phone 1 + Phone 2 + WhatsApp 1 & 2 + Limit) ==================== */
@@ -6520,6 +6633,7 @@ function configurePin() {
         state.settings.pin = null;
         state.settings.pinSalt = "";
         runtimePinCryptoKey = null;
+        runtimePinSecretStr = null;
         state._lockedVault = null;
         saveState();
         updateHeader();
@@ -6538,11 +6652,15 @@ function configurePin() {
       onOk: async (val) => {
         const clean = normalizeDigits(val);
         if (clean.length < 4) return showToast("⚠️ أدخل 4 أرقام على الأقل");
+        runtimePinSecretStr = clean;
         if (window.crypto && crypto.subtle) {
           const saltBytes = crypto.getRandomValues(new Uint8Array(16));
           const saltB64 = bytesToB64(saltBytes);
           runtimePinCryptoKey = await deriveLocalPinKey(clean, saltBytes);
           state.settings.pinSalt = saltB64;
+        } else if (hasNativeAesBridge()) {
+          runtimePinCryptoKey = null;
+          state.settings.pinSalt = "native";
         }
         state.settings.pin = hashPin(clean);
         state._lockedVault = null;
@@ -6558,13 +6676,13 @@ function configurePin() {
 
 function lockApp() {
   if (!state.settings.pin) return;
-  if (runtimePinCryptoKey && state.settings.pinSalt) {
+  if (runtimePinCryptoKey || runtimePinSecretStr) {
     persistEncryptedStorageAsync();
   }
   $("lockShopTitle").textContent = state.settings.shopName || "دفتر الديون الذكي";
   $("pinInput").value = "";
   $("pinErr").textContent = "";
-  const canBio = !!(state.settings.biometricEnabled && isNativeBiometricAvailable() && (!state._lockedVault || runtimePinCryptoKey));
+  const canBio = !!(state.settings.biometricEnabled && isNativeBiometricAvailable() && !state._lockedVault);
   $("btnBiometricUnlock").hidden = !canBio;
   $("lockScreen").hidden = false;
   if (canBio) {
@@ -6582,6 +6700,7 @@ async function tryUnlock() {
     return;
   }
   try {
+    runtimePinSecretStr = v;
     if (state._lockedVault) {
       const res = await decryptLocalVault(state._lockedVault, v);
       runtimePinCryptoKey = res.key;
@@ -6910,7 +7029,10 @@ async function readZipEntries(arrayBuffer) {
 
     if (compMethod === 0) {
       map[name] = dec.decode(rawSlice);
-    } else if (compMethod === 8 && typeof DecompressionStream !== "undefined") {
+    } else if (compMethod === 8) {
+      if (typeof DecompressionStream === "undefined") {
+        throw new Error("NO_DECOMPRESS");
+      }
       const ds = new DecompressionStream("deflate-raw");
       const stream = new Blob([rawSlice]).stream().pipeThrough(ds);
       map[name] = await new Response(stream).text();
@@ -7310,33 +7432,42 @@ async function deriveAesKey(passphrase, salt) {
 }
 
 async function encryptJsonPayload(obj, passphrase) {
-  if (!window.crypto || !crypto.subtle) {
-    throw new Error("NO_WEBCRYPTO");
+  if (window.crypto && crypto.subtle) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(passphrase, salt);
+    const plain = new TextEncoder().encode(JSON.stringify(obj));
+    const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
+    return {
+      v: 1,
+      alg: "AES-256-GCM",
+      salt: bytesToB64(salt),
+      iv: bytesToB64(iv),
+      ct: bytesToB64(new Uint8Array(cipherBuf))
+    };
   }
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveAesKey(passphrase, salt);
-  const plain = new TextEncoder().encode(JSON.stringify(obj));
-  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
-  return {
-    v: 1,
-    alg: "AES-256-GCM",
-    salt: bytesToB64(salt),
-    iv: bytesToB64(iv),
-    ct: bytesToB64(new Uint8Array(cipherBuf))
-  };
+  if (hasNativeAesBridge()) {
+    const out = window.AndroidBridge.encryptAesGcm(JSON.stringify(obj), passphrase, 100000);
+    if (out) return JSON.parse(out);
+  }
+  throw new Error("NO_WEBCRYPTO");
 }
 
 async function decryptJsonPayload(bundle, passphrase) {
-  if (!window.crypto || !crypto.subtle) {
-    throw new Error("NO_WEBCRYPTO");
+  if (window.crypto && crypto.subtle) {
+    const salt = b64ToBytes(bundle.salt);
+    const iv = b64ToBytes(bundle.iv);
+    const ct = b64ToBytes(bundle.ct);
+    const key = await deriveAesKey(passphrase, salt);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+    return JSON.parse(new TextDecoder().decode(plainBuf));
   }
-  const salt = b64ToBytes(bundle.salt);
-  const iv = b64ToBytes(bundle.iv);
-  const ct = b64ToBytes(bundle.ct);
-  const key = await deriveAesKey(passphrase, salt);
-  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
-  return JSON.parse(new TextDecoder().decode(plainBuf));
+  if (hasNativeAesBridge()) {
+    const plain = window.AndroidBridge.decryptAesGcm(JSON.stringify(bundle), passphrase, 100000);
+    if (!plain) throw new Error("DECRYPT_FAIL");
+    return JSON.parse(plain);
+  }
+  throw new Error("NO_WEBCRYPTO");
 }
 
 function sanitizeWorkspaceId(raw) {
@@ -7378,9 +7509,19 @@ function getCloudCredsOrWarn() {
   return { db, ws, pass };
 }
 
-async function uploadEncryptedCloudBackup() {
+async function uploadEncryptedCloudBackup(forceEmpty = false) {
   const creds = getCloudCredsOrWarn();
   if (!creds) return;
+  if (!forceEmpty && state.customers.length === 0) {
+    uiDialog({
+      title: "⚠️ تحذير: الدفتر فارغ حالياً",
+      msg: "لا يوجد أي زبائن في التطبيق حالياً. رفع نسخة فارغة سيستبدل نسختك السحابية السابقة ويحذفها!\nإذا كنت تريد استرجاع بياناتك القديمة اضغط «إلغاء» ثم اضغط «☁️ استعادة النسخة المشفّرة».",
+      okText: "رفع نسخة فارغة على مسؤوليتي",
+      cancelText: "إلغاء",
+      onOk: () => uploadEncryptedCloudBackup(true)
+    });
+    return;
+  }
   try {
     showToast("🔐 جاري التشفير والرفع...");
     const snapshot = {
@@ -7533,20 +7674,20 @@ async function syncMultiDeviceNow(manual = false) {
   try {
     const url = `${db}/sync/${encodeURIComponent(ws)}.json`;
     const getRes = await fbAuthFetch(url, { cache: "no-store" }, 12000);
-    if (getRes.status === 401 || getRes.status === 403) {
+    if (!getRes.ok) {
       throw new Error("GET_" + getRes.status);
     }
-    if (getRes.ok) {
-      const remoteBundle = await getRes.json();
-      if (remoteBundle && remoteBundle.ct) {
-        try {
-          const remoteData = await decryptJsonPayload(remoteBundle, pass);
-          mergeMultiDevicePayloads(remoteData);
-        } catch (_) {
-          if (manual) showToast("❌ كلمة سر مزامنة الأجهزة غير مطابقة للجهاز الآخر");
-          return;
-        }
+    const remoteBundle = await getRes.json();
+    if (remoteBundle && remoteBundle.ct) {
+      try {
+        const remoteData = await decryptJsonPayload(remoteBundle, pass);
+        mergeMultiDevicePayloads(remoteData);
+      } catch (_) {
+        if (manual) showToast("❌ كلمة سر مزامنة الأجهزة غير مطابقة للجهاز الآخر");
+        return;
       }
+    } else if (!manual && state.customers.length === 0) {
+      return;
     }
     const mergedPayload = {
       v: 1,
@@ -7724,9 +7865,8 @@ function printBatchPdfNow() {
   `;
 
   const bodyHtml = custs.map(c => `<div class="${sepPages ? "stmt-page-break" : ""}" style="margin-bottom:16px;">${buildStatementHtml(c)}</div>`).join("");
-  $("printArea").innerHTML = coverHtml + bodyHtml;
   closeModal("batchPdfModal");
-  window.print();
+  triggerSmartPrint(coverHtml + bodyHtml, "كشوفات_حساب_جماعية_" + todayStr());
 }
 
 /* ==================== 5. White-Label Branding, Onboarding & License Keys ==================== */
@@ -7947,7 +8087,7 @@ function showSubscriptionLockScreen(reason) {
   $("subCodeInput").value = "";
   $("subContactWaBtn").hidden = !SELLER_WHATSAPP;
 
-  const hasSavedData = state.customers.length > 0;
+  const hasSavedData = state.customers.length > 0 || !!state._lockedVault;
   $("subDataSafeBox").hidden = !hasSavedData;
 
   if (reason === "expired") {
@@ -7983,11 +8123,14 @@ function showSubscriptionLockScreen(reason) {
     $("subExpiryMeta").hidden = true;
   }
 
-  const trialAlreadyUsed = !!(sub.trialUsed || sub.lastCode === "TRIAL-3D" || reason === "deleted" || reason === "revoked");
+  const isBlockedByAdmin = (reason === "deleted" || reason === "revoked");
+  const trialActuallyUsed = !!(sub.trialUsed || sub.lastCode === "TRIAL-3D");
+  if ($("subTrialBox")) $("subTrialBox").hidden = isBlockedByAdmin;
+  if ($("subOrDivider")) $("subOrDivider").hidden = isBlockedByAdmin;
   if ($("subTrialEmailInput")) $("subTrialEmailInput").value = sub.email || "";
-  if ($("subTrialFormWrap")) $("subTrialFormWrap").hidden = trialAlreadyUsed;
-  if ($("subTrialUsedNotice")) $("subTrialUsedNotice").hidden = !trialAlreadyUsed;
-  if ($("subTrialHint")) $("subTrialHint").hidden = trialAlreadyUsed;
+  if ($("subTrialFormWrap")) $("subTrialFormWrap").hidden = trialActuallyUsed;
+  if ($("subTrialUsedNotice")) $("subTrialUsedNotice").hidden = !trialActuallyUsed;
+  if ($("subTrialHint")) $("subTrialHint").hidden = trialActuallyUsed;
 
   $("subscriptionScreen").hidden = false;
 }
@@ -8098,7 +8241,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
   }
   if (!actPutRes || !actPutRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v4.json)" };
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v5.json)" };
   }
 
   // Immediately delete the code from Firebase so it disappears permanently and cannot be reused
@@ -8124,6 +8267,7 @@ async function redeemCodeOnline(rawCode) {
     lastCode: code,
     email: (state.subscription && state.subscription.email) || "",
     trialUsed: !!(state.subscription && state.subscription.trialUsed),
+    syncedToServer: true,
     sig: ""
   };
   state.subscription.sig = computeSubIntegritySig(state.subscription);
@@ -8243,64 +8387,20 @@ async function startEmailFreeTrialOnline(rawEmail) {
     }
   } catch (_) {}
 
-  // 3) Claim the email trial atomically in Firebase (rules enforce !data.exists())
+  // 3) Register trial device in licenses/active FIRST and verify success before claiming email
   const authObj = await claimShopOwnerUid(db);
   const ownerUid = (authObj && authObj.uid) ? authObj.uid : "";
-  const approxNow = parseServerNowFromRes(tGet);
+  if (!ownerUid) {
+    return { ok: false, msg: "⚠️ تعذّرت المصادقة مع Firebase — تأكد من تفعيل الدخول المجهول (Anonymous) واتصال الإنترنت" };
+  }
+  const serverNow = parseServerNowFromRes(tGet);
   const days = 3;
-  const trialExpiresAt = approxNow + days * 86400000;
-
-  let claimRes;
-  try {
-    claimRes = await fbAuthFetch(trialUrl, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
-        deviceId: devId,
-        ownerUid,
-        days,
-        startedAt: approxNow,
-        expiresAt: trialExpiresAt
-      })
-    }, 12000);
-  } catch (_) {
-    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تسجيل البريد، حاول مجدداً" };
-  }
-
-  if (!claimRes.ok) {
-    // Re-check if email was just claimed concurrently or rules block it
-    try {
-      const recheck = await fbAuthFetch(trialUrl, { cache: "no-store" }, 8000);
-      if (recheck.ok && await recheck.json()) {
-        return { ok: false, msg: "⚠️ هذا البريد الإلكتروني مسجّل مسبقاً واستفاد من التجربة المجانية" };
-      }
-    } catch (_) {}
-    return { ok: false, msg: "⚠️ تعذّر تسجيل التجربة المجانية — تأكد من نشر قواعد Firebase المحدّثة (licenses/trials)" };
-  }
-
-  const serverNow = parseServerNowFromRes(claimRes);
   const newExpiresAt = serverNow + days * 86400000;
   const planLabel = "تجربة مجانية (3 أيام)";
 
-  state.subscription = {
-    deviceId: devId,
-    status: "active",
-    planLabel,
-    days,
-    activatedAt: serverNow,
-    expiresAt: newExpiresAt,
-    lastSeenAt: serverNow,
-    lastCode: "TRIAL-3D",
-    email,
-    trialUsed: true,
-    sig: ""
-  };
-  state.subscription.sig = computeSubIntegritySig(state.subscription);
-
-  // 4) Register trial device in licenses/active so it appears in the seller panel
+  let actRes;
   try {
-    await fbAuthFetch(activeUrl, {
+    actRes = await fbAuthFetch(activeUrl, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -8321,8 +8421,53 @@ async function startEmailFreeTrialOnline(rawEmail) {
         status: "active",
         updatedAt: serverNow
       })
-    }, 10000);
+    }, 12000);
+  } catch (_) {
+    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تفعيل التجربة، حاول مجدداً" };
+  }
+
+  if (!actRes.ok) {
+    return { ok: false, msg: "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v5.json في Firebase" };
+  }
+
+  // 4) Claim the email trial in Firebase (prevents reusing same email on another device)
+  try {
+    const claimRes = await fbAuthFetch(trialUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        deviceId: devId,
+        ownerUid,
+        days,
+        startedAt: serverNow,
+        expiresAt: newExpiresAt
+      })
+    }, 12000);
+    if (!claimRes.ok) {
+      const recheck = await fbAuthFetch(trialUrl, { cache: "no-store" }, 8000).catch(() => null);
+      if (recheck && recheck.ok && await recheck.json()) {
+        return { ok: false, msg: "⚠️ هذا البريد الإلكتروني مسجّل مسبقاً واستفاد من التجربة المجانية" };
+      }
+    }
   } catch (_) {}
+
+  const finalNow = parseServerNowFromRes(actRes);
+  state.subscription = {
+    deviceId: devId,
+    status: "active",
+    planLabel,
+    days,
+    activatedAt: finalNow,
+    expiresAt: newExpiresAt,
+    lastSeenAt: finalNow,
+    lastCode: "TRIAL-3D",
+    email,
+    trialUsed: true,
+    syncedToServer: true,
+    sig: ""
+  };
+  state.subscription.sig = computeSubIntegritySig(state.subscription);
 
   saveState(null, true);
   syncShopMetaToDb();
@@ -8378,35 +8523,55 @@ async function syncRemoteSubscriptionStatus(manual = false) {
     const serverNow = parseServerNowFromRes(res);
     const remote = await res.json();
 
-    // If admin permanently deleted this device from licenses/active, lock immediately!
+    // Case 1: Device has NO active record in Firebase
     if (remote === null) {
-      if (state.subscription && (state.subscription.status === "active" || state.subscription.activatedAt > 0)) {
+      let deletedByAdmin = false;
+      try {
+        const dRes = await fbAuthFetch(`${db}/licenses/deleted/${encodeURIComponent(devId)}.json`, { cache: "no-store" }, 8000);
+        if (dRes.ok) {
+          const dRec = await dRes.json();
+          if (dRec && (!state.subscription.activatedAt || Number(dRec.deletedAt || 0) >= Number(state.subscription.activatedAt || 0) - 60000)) {
+            deletedByAdmin = true;
+          }
+        }
+      } catch (_) {}
+
+      const wasActiveAndSynced = !!(state.subscription && state.subscription.syncedToServer && (state.subscription.status === "active" || state.subscription.activatedAt > 0));
+      const hadActiveLocal = !!(state.subscription && (state.subscription.status === "active" || state.subscription.activatedAt > 0));
+
+      if ((deletedByAdmin && hadActiveLocal) || wasActiveAndSynced) {
+        const keepTrialFlag = !!(state.subscription.trialUsed || state.subscription.lastCode === "TRIAL-3D");
         state.subscription.status = "deleted";
         state.subscription.activatedAt = 0;
         state.subscription.expiresAt = 0;
         state.subscription.days = 0;
         state.subscription.planLabel = "";
         state.subscription.sig = "";
-        state.subscription.trialUsed = true;
+        state.subscription.syncedToServer = false;
+        state.subscription.trialUsed = keepTrialFlag;
         state.subscription.lastSeenAt = serverNow;
         saveState(null, true);
         showSubscriptionLockScreen("deleted");
         if (manual) showToast("🚫 تم حذف اشتراك هذا الجهاز نهائياً من قِبل الإدارة");
         return false;
       }
+
       if (manual) {
-        $("subErr").textContent = "لا يوجد اشتراك فعّال لهذا الجهاز في الخادم — أدخل كود تفعيل جديد.";
+        $("subErr").textContent = "لا يوجد اشتراك فعّال لهذا الجهاز في الخادم — يمكنك بدء التجربة المجانية أو إدخال كود تفعيل.";
       }
       return false;
     }
 
-    // Update lastSeenAt using real server time if subscription is active
+    // Case 2: Device is explicitly revoked by admin
     if (remote && remote.status === "revoked") {
       state.subscription.status = "revoked";
+      state.subscription.syncedToServer = true;
       saveState(null, true);
       showSubscriptionLockScreen("revoked");
       return false;
     }
+
+    // Case 3: Device has an active valid subscription in Firebase
     if (remote && remote.status === "active" && Number(remote.expiresAt) > serverNow) {
       if (!remote.ownerUid) {
         const authObj = await claimShopOwnerUid(db);
@@ -8418,7 +8583,7 @@ async function syncRemoteSubscriptionStatus(manual = false) {
           }, 8000).catch(() => {});
         }
       }
-      const needUpdate = (Number(remote.expiresAt) !== state.subscription.expiresAt) || state.subscription.status !== "active";
+      const needUpdate = (Number(remote.expiresAt) !== state.subscription.expiresAt) || state.subscription.status !== "active" || !state.subscription.syncedToServer;
       if (needUpdate) {
         state.subscription.status = "active";
         state.subscription.activatedAt = Number(remote.activatedAt) || state.subscription.activatedAt || serverNow;
@@ -8426,17 +8591,25 @@ async function syncRemoteSubscriptionStatus(manual = false) {
         state.subscription.days = Number(remote.days) || state.subscription.days || 30;
         state.subscription.planLabel = remote.planLabel || state.subscription.planLabel || "اشتراك فعّال";
         state.subscription.lastCode = remote.lastCode || state.subscription.lastCode || "REMOTE";
+        state.subscription.email = remote.clientEmail || state.subscription.email || "";
+        state.subscription.trialUsed = !!(remote.trialUsed || remote.lastCode === "TRIAL-3D" || state.subscription.trialUsed);
+        state.subscription.syncedToServer = true;
         state.subscription.lastSeenAt = serverNow;
         state.subscription.sig = computeSubIntegritySig(state.subscription);
         saveState(null, true);
         document.body.classList.remove("sub-locked");
         $("subscriptionScreen").hidden = true;
-        renderAll();
+        if (state.settings.pin && (state._lockedVault || !$("lockScreen").hidden)) {
+          lockApp();
+        } else {
+          renderAll();
+        }
         if (manual) showToast("✅ تم تحديث الاشتراك وفتح البرنامج!");
         return true;
       }
     }
-    // Check server time against local expiresAt (defeats offline clock rollback!)
+
+    // Case 4: Server time proves subscription expired
     if (state.subscription.status === "active" && serverNow >= state.subscription.expiresAt) {
       state.subscription.status = "expired";
       state.subscription.lastSeenAt = serverNow;
@@ -8444,11 +8617,16 @@ async function syncRemoteSubscriptionStatus(manual = false) {
       showSubscriptionLockScreen("expired");
       return false;
     }
+
     if (manual) {
       if (isSubscriptionActive()) {
         document.body.classList.remove("sub-locked");
         $("subscriptionScreen").hidden = true;
-        renderAll();
+        if (state.settings.pin && (state._lockedVault || !$("lockScreen").hidden)) {
+          lockApp();
+        } else {
+          renderAll();
+        }
         showToast("✅ اشتراكك فعّال!");
       } else {
         $("subErr").textContent = "لم يتم العثور على تجديد نشط لهذا الجهاز بعد — أدخل كود التفعيل الجديد.";
@@ -8466,11 +8644,7 @@ function checkRemoteRenewalClick() {
 
 function copyDeviceId() {
   const id = getOrCreateDeviceId();
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(id).then(() => showToast("📋 تم نسخ معرّف الجهاز: " + id));
-  } else {
-    prompt("معرّف جهازك:", id);
-  }
+  copyToClipboardSmart(id, "📋 تم نسخ معرّف الجهاز: " + id);
 }
 
 function contactSellerForRenewal(planName = "") {
@@ -8478,7 +8652,7 @@ function contactSellerForRenewal(planName = "") {
   const devId = getOrCreateDeviceId();
   const planLine = planName ? `\nالباقة المطلوبة: ${planName}` : "\nالباقات: شهر (7 شيكل) أو 3 شهور (20 شيكل)";
   const msg = `مرحباً ${SELLER_NAME}، أرغب في تفعيل / تجديد اشتراك تطبيق دفتر الديون الذكي.${planLine}\nمعرّف جهازي: ${devId}`;
-  window.open(`https://wa.me/${SELLER_WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
+  openExternalLink(`https://wa.me/${SELLER_WHATSAPP}?text=${encodeURIComponent(msg)}`);
 }
 
 function renderSubWarningBanner() {
@@ -8692,7 +8866,7 @@ async function checkAppUpdates(manual = false) {
 }
 
 function downloadAppUpdateNow(url) {
-  window.open(url || UPDATE_APK_URL, "_blank");
+  openExternalLink(url || UPDATE_APK_URL);
 }
 
 /* ==================== App Bootstrap ==================== */
