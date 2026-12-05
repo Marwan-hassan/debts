@@ -122,6 +122,8 @@ jobs:
           }
           -keepattributes *Annotation*
           -dontwarn androidx.biometric.**
+          -keep class com.marwan.daftar.BackgroundSyncWorker { *; }
+          -keep class * extends androidx.work.ListenableWorker { *; }
           EOF
 
           cat > app/build.gradle << EOF
@@ -170,6 +172,7 @@ jobs:
           dependencies {
               implementation 'androidx.appcompat:appcompat:1.6.1'
               implementation 'androidx.biometric:biometric:1.1.0'
+              implementation 'androidx.work:work-runtime:2.9.0'
           }
           EOF
 
@@ -185,6 +188,7 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+              <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
               <queries>
                   <intent>
@@ -239,6 +243,9 @@ jobs:
           import android.content.ContentValues;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.security.keystore.KeyGenParameterSpec;
+          import android.security.keystore.KeyProperties;
           import android.content.pm.PackageInfo;
           import android.graphics.Color;
           import android.net.Uri;
@@ -267,6 +274,15 @@ jobs:
           import androidx.biometric.BiometricManager;
           import androidx.biometric.BiometricPrompt;
           import androidx.core.content.ContextCompat;
+          import androidx.work.BackoffPolicy;
+          import androidx.work.Constraints;
+          import androidx.work.ExistingPeriodicWorkPolicy;
+          import androidx.work.ExistingWorkPolicy;
+          import androidx.work.NetworkType;
+          import androidx.work.OneTimeWorkRequest;
+          import androidx.work.PeriodicWorkRequest;
+          import androidx.work.WorkManager;
+          import java.util.concurrent.TimeUnit;
           import java.io.ByteArrayOutputStream;
           import java.io.File;
           import java.io.FileInputStream;
@@ -274,7 +290,10 @@ jobs:
           import java.io.OutputStream;
           import java.nio.charset.StandardCharsets;
           import java.security.MessageDigest;
+          import java.security.KeyStore;
           import java.security.SecureRandom;
+          import javax.crypto.KeyGenerator;
+          import javax.crypto.SecretKey;
           import javax.crypto.Cipher;
           import javax.crypto.Mac;
           import javax.crypto.spec.GCMParameterSpec;
@@ -286,6 +305,9 @@ jobs:
               private static final int VOICE_RECOG_REQ = 1002;
               private static final int ACCOUNT_PICK_REQ = 1003;
               private static final String STATE_FILE_NAME = "daftar_state_mirror_v4.json";
+              static final String BG_BACKUP_FILE_NAME = "daftar_bg_backup_v1.json";
+              private static final String BIO_PREFS = "dftr_bio_vault_v1";
+              private static final String BIO_KEY_ALIAS = "dftr_bio_pin_key_v1";
               private WebView webView;
               private WebView printWebView;
               private ValueCallback<Uri[]> filePathCallback;
@@ -294,6 +316,7 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   WebView.setWebContentsDebuggingEnabled(false);
+                  schedulePeriodicBackgroundSync();
 
                   webView = new WebView(this);
                   setContentView(webView);
@@ -720,39 +743,387 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public boolean saveBackgroundBackupPackage(String pkgJson) {
+                      if (pkgJson == null || pkgJson.isEmpty()) return false;
+                      try {
+                          File tmp = new File(getFilesDir(), BG_BACKUP_FILE_NAME + ".tmp");
+                          File target = new File(getFilesDir(), BG_BACKUP_FILE_NAME);
+                          try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                              fos.write(pkgJson.getBytes(StandardCharsets.UTF_8));
+                              fos.flush();
+                          }
+                          if (!tmp.renameTo(target)) {
+                              try (FileOutputStream fos = new FileOutputStream(target)) {
+                                  fos.write(pkgJson.getBytes(StandardCharsets.UTF_8));
+                              }
+                              tmp.delete();
+                          }
+                          JSONObject parsed = new JSONObject(pkgJson);
+                          boolean dirty = parsed.optBoolean("dirty", false);
+                          long expiresAt = parsed.optLong("expiresAt", 0L);
+                          boolean expiredUploaded = parsed.optBoolean("expiredUploaded", false);
+                          boolean needsNow = dirty || (expiresAt > 0L && System.currentTimeMillis() >= expiresAt && !expiredUploaded);
+                          if (needsNow) {
+                              triggerOneTimeBackgroundSync();
+                          }
+                          return true;
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public boolean saveBiometricPin(String pin) {
+                      if (pin == null || pin.isEmpty()) return false;
+                      return storeBiometricPinInternal(pin);
+                  }
+
+                  @JavascriptInterface
+                  public boolean hasBiometricPin() {
+                      SharedPreferences sp = getSharedPreferences(BIO_PREFS, MODE_PRIVATE);
+                      return sp.contains("ct") && sp.contains("iv");
+                  }
+
+                  @JavascriptInterface
+                  public void clearBiometricPin() {
+                      getSharedPreferences(BIO_PREFS, MODE_PRIVATE).edit().clear().apply();
+                  }
+
+                  @JavascriptInterface
+                  public int getBiometricStatus() {
+                      try {
+                          BiometricManager bm = BiometricManager.from(MainActivity.this);
+                          return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                      } catch (Exception e) {
+                          return BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE;
+                      }
+                  }
+
+                  @JavascriptInterface
                   public boolean isBiometricAvailable() {
-                      BiometricManager bm = BiometricManager.from(MainActivity.this);
-                      return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                              == BiometricManager.BIOMETRIC_SUCCESS;
+                      return getBiometricStatus() == BiometricManager.BIOMETRIC_SUCCESS;
                   }
 
                   @JavascriptInterface
                   public void authenticateBiometric(String title, String subtitle) {
                       runOnUiThread(() -> {
-                          BiometricPrompt prompt = new BiometricPrompt(
-                              MainActivity.this,
-                              ContextCompat.getMainExecutor(MainActivity.this),
-                              new BiometricPrompt.AuthenticationCallback() {
-                                  @Override
-                                  public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                                      webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(true, '');", null);
-                                  }
-
-                                  @Override
-                                  public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                                      String msg = JSONObject.quote(errString == null ? "" : errString.toString());
-                                      webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(false, " + msg + ");", null);
-                                  }
+                          try {
+                              if (isFinishing() || isDestroyed()) return;
+                              int status = BiometricManager.from(MainActivity.this)
+                                  .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                              if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+                                  String errTxt = (status == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED)
+                                      ? "لم يتم تسجيل بصمة في إعدادات الجوال بعد"
+                                      : "البصمة غير متوفرة حالياً على هذا الجهاز";
+                                  webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(false, " + JSONObject.quote(errTxt) + ", '');", null);
+                                  return;
                               }
-                          );
-                          BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                              .setTitle(title)
-                              .setSubtitle(subtitle)
-                              .setNegativeButtonText("استخدام رمز PIN")
-                              .build();
-                          prompt.authenticate(info);
+                              BiometricPrompt prompt = new BiometricPrompt(
+                                  MainActivity.this,
+                                  ContextCompat.getMainExecutor(MainActivity.this),
+                                  new BiometricPrompt.AuthenticationCallback() {
+                                      @Override
+                                      public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                                          String recoveredPin = loadBiometricPinInternal();
+                                          String qPin = JSONObject.quote(recoveredPin == null ? "" : recoveredPin);
+                                          webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(true, '', " + qPin + ");", null);
+                                      }
+
+                                      @Override
+                                      public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                                          String msg = (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                              || errorCode == BiometricPrompt.ERROR_USER_CANCELED
+                                              || errorCode == BiometricPrompt.ERROR_CANCELED)
+                                              ? ""
+                                              : (errString == null ? "" : errString.toString());
+                                          webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(false, " + JSONObject.quote(msg) + ", '');", null);
+                                      }
+
+                                      @Override
+                                      public void onAuthenticationFailed() {
+                                          // Keep prompt open for user retry
+                                      }
+                                  }
+                              );
+                              BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                                  .setTitle((title == null || title.isEmpty()) ? "دفتر الديون الذكي" : title)
+                                  .setSubtitle((subtitle == null || subtitle.isEmpty()) ? "ضع إصبعك لفتح الدفتر" : subtitle)
+                                  .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                                  .setNegativeButtonText("استخدام رمز PIN")
+                                  .build();
+                              prompt.authenticate(info);
+                          } catch (Exception e) {
+                              String em = JSONObject.quote("تعذر فتح نافذة البصمة — استخدم رمز PIN");
+                              webView.evaluateJavascript("if(window.__onBiometricResult) window.__onBiometricResult(false, " + em + ", '');", null);
+                          }
                       });
                   }
+              }
+
+              private SecretKey getOrCreateBioKey() {
+                  try {
+                      KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+                      ks.load(null);
+                      if (ks.containsAlias(BIO_KEY_ALIAS)) {
+                          KeyStore.Entry entry = ks.getEntry(BIO_KEY_ALIAS, null);
+                          if (entry instanceof KeyStore.SecretKeyEntry) {
+                              return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+                          }
+                      }
+                      KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+                      kg.init(new KeyGenParameterSpec.Builder(
+                          BIO_KEY_ALIAS,
+                          KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+                      )
+                          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                          .setKeySize(256)
+                          .build());
+                      return kg.generateKey();
+                  } catch (Exception e) {
+                      try {
+                          String androidId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+                          String raw = "DFTR_BIO_FALLBACK|" + (androidId == null ? "" : androidId) + "|" + Build.MODEL;
+                          byte[] hash = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
+                          return new SecretKeySpec(hash, "AES");
+                      } catch (Exception ignored) {
+                          return null;
+                      }
+                  }
+              }
+
+              private boolean storeBiometricPinInternal(String pin) {
+                  try {
+                      SecretKey key = getOrCreateBioKey();
+                      if (key == null) return false;
+                      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                      cipher.init(Cipher.ENCRYPT_MODE, key);
+                      byte[] iv = cipher.getIV();
+                      byte[] ct = cipher.doFinal(pin.getBytes(StandardCharsets.UTF_8));
+                      getSharedPreferences(BIO_PREFS, MODE_PRIVATE).edit()
+                          .putString("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+                          .putString("ct", Base64.encodeToString(ct, Base64.NO_WRAP))
+                          .apply();
+                      return true;
+                  } catch (Exception e) {
+                      return false;
+                  }
+              }
+
+              private String loadBiometricPinInternal() {
+                  try {
+                      SharedPreferences sp = getSharedPreferences(BIO_PREFS, MODE_PRIVATE);
+                      String ivB64 = sp.getString("iv", "");
+                      String ctB64 = sp.getString("ct", "");
+                      if (ivB64.isEmpty() || ctB64.isEmpty()) return "";
+                      SecretKey key = getOrCreateBioKey();
+                      if (key == null) return "";
+                      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                      cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)));
+                      byte[] plain = cipher.doFinal(Base64.decode(ctB64, Base64.NO_WRAP));
+                      return new String(plain, StandardCharsets.UTF_8);
+                  } catch (Exception e) {
+                      return "";
+                  }
+              }
+
+              private void schedulePeriodicBackgroundSync() {
+                  try {
+                      Constraints constraints = new Constraints.Builder()
+                          .setRequiredNetworkType(NetworkType.CONNECTED)
+                          .build();
+                      PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(BackgroundSyncWorker.class, 1, TimeUnit.HOURS)
+                          .setConstraints(constraints)
+                          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                          .build();
+                      WorkManager.getInstance(getApplicationContext())
+                          .enqueueUniquePeriodicWork("dftr_bg_backup_periodic", ExistingPeriodicWorkPolicy.KEEP, req);
+                  } catch (Exception ignored) {}
+              }
+
+              private void triggerOneTimeBackgroundSync() {
+                  try {
+                      Constraints constraints = new Constraints.Builder()
+                          .setRequiredNetworkType(NetworkType.CONNECTED)
+                          .build();
+                      OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(BackgroundSyncWorker.class)
+                          .setConstraints(constraints)
+                          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                          .build();
+                      WorkManager.getInstance(getApplicationContext())
+                          .enqueueUniqueWork("dftr_bg_backup_once", ExistingWorkPolicy.REPLACE, req);
+                  } catch (Exception ignored) {}
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/marwan/daftar/BackgroundSyncWorker.java << 'EOF'
+          package com.marwan.daftar;
+
+          import android.content.Context;
+          import androidx.annotation.NonNull;
+          import androidx.work.Worker;
+          import androidx.work.WorkerParameters;
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.nio.charset.StandardCharsets;
+          import org.json.JSONObject;
+
+          public class BackgroundSyncWorker extends Worker {
+              public BackgroundSyncWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+                  super(context, params);
+              }
+
+              @NonNull
+              @Override
+              public Result doWork() {
+                  try {
+                      File f = new File(getApplicationContext().getFilesDir(), MainActivity.BG_BACKUP_FILE_NAME);
+                      if (!f.exists() || f.length() == 0) return Result.success();
+
+                      String raw = readFileText(f);
+                      if (raw == null || raw.isEmpty()) return Result.success();
+
+                      JSONObject pkg = new JSONObject(raw);
+                      String dbUrl = pkg.optString("dbUrl", "").replaceAll("/+$", "");
+                      String deviceId = pkg.optString("deviceId", "");
+                      String apiKey = pkg.optString("apiKey", "");
+                      String refreshToken = pkg.optString("refreshToken", "");
+                      String idToken = pkg.optString("idToken", "");
+                      long expiresAt = pkg.optLong("expiresAt", 0L);
+                      boolean dirty = pkg.optBoolean("dirty", false);
+                      boolean expiredUploaded = pkg.optBoolean("expiredUploaded", false);
+                      JSONObject payload = pkg.optJSONObject("backupPayload");
+
+                      if (dbUrl.isEmpty() || deviceId.isEmpty() || payload == null) {
+                          return Result.success();
+                      }
+
+                      long now = System.currentTimeMillis();
+                      boolean isExpired = (expiresAt > 0L && now >= expiresAt);
+                      if (!dirty && !(isExpired && !expiredUploaded)) {
+                          return Result.success();
+                      }
+
+                      // 1) Refresh Firebase Auth ID token in background
+                      String freshToken = refreshFirebaseToken(apiKey, refreshToken);
+                      if (freshToken != null && !freshToken.isEmpty()) {
+                          idToken = freshToken;
+                          pkg.put("idToken", freshToken);
+                      }
+                      if (idToken == null || idToken.isEmpty()) {
+                          return Result.retry();
+                      }
+
+                      // 2) Annotate backup metadata with background / expired sync status
+                      payload.put("updatedAt", now);
+                      payload.put("syncedFromBackground", true);
+                      if (isExpired) {
+                          payload.put("expiredSync", true);
+                          payload.put("expiredBackupAt", now);
+                      }
+
+                      // 3) Upload pre-encrypted AES-256 backup directly to shops/$deviceId/autoBackup.json
+                      String targetUrl = dbUrl + "/shops/" + URLEncoder.encode(deviceId, "UTF-8")
+                          + "/autoBackup.json?auth=" + URLEncoder.encode(idToken, "UTF-8");
+                      int code = httpPutJson(targetUrl, payload.toString());
+                      if (code >= 200 && code < 300) {
+                          pkg.put("dirty", false);
+                          if (isExpired) pkg.put("expiredUploaded", true);
+                          pkg.put("lastBackgroundSyncAt", now);
+                          writeFileText(f, pkg.toString());
+                          return Result.success();
+                      }
+                      if (code == 401 || code == 403 || code >= 500 || code <= 0) {
+                          return Result.retry();
+                      }
+                      return Result.failure();
+                  } catch (Exception e) {
+                      return Result.retry();
+                  }
+              }
+
+              private String refreshFirebaseToken(String apiKey, String refreshToken) {
+                  if (apiKey == null || apiKey.isEmpty() || refreshToken == null || refreshToken.isEmpty()) return "";
+                  HttpURLConnection conn = null;
+                  try {
+                      URL url = new URL("https://securetoken.googleapis.com/v1/token?key=" + URLEncoder.encode(apiKey, "UTF-8"));
+                      conn = (HttpURLConnection) url.openConnection();
+                      conn.setRequestMethod("POST");
+                      conn.setConnectTimeout(15000);
+                      conn.setReadTimeout(15000);
+                      conn.setDoOutput(true);
+                      conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                      String body = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8");
+                      try (OutputStream os = conn.getOutputStream()) {
+                          os.write(body.getBytes(StandardCharsets.UTF_8));
+                      }
+                      if (conn.getResponseCode() == 200) {
+                          String resp = readStream(conn.getInputStream());
+                          JSONObject obj = new JSONObject(resp);
+                          return obj.optString("id_token", "");
+                      }
+                  } catch (Exception ignored) {
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                  }
+                  return "";
+              }
+
+              private int httpPutJson(String urlStr, String jsonBody) {
+                  HttpURLConnection conn = null;
+                  try {
+                      URL url = new URL(urlStr);
+                      conn = (HttpURLConnection) url.openConnection();
+                      conn.setRequestMethod("PUT");
+                      conn.setConnectTimeout(15000);
+                      conn.setReadTimeout(20000);
+                      conn.setDoOutput(true);
+                      conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                      try (OutputStream os = conn.getOutputStream()) {
+                          os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
+                      }
+                      return conn.getResponseCode();
+                  } catch (Exception e) {
+                      return -1;
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                  }
+              }
+
+              private String readFileText(File f) throws Exception {
+                  try (FileInputStream fis = new FileInputStream(f)) {
+                      return readStream(fis);
+                  }
+              }
+
+              private void writeFileText(File f, String content) throws Exception {
+                  File tmp = new File(f.getParentFile(), f.getName() + ".tmp");
+                  try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                      fos.write(content.getBytes(StandardCharsets.UTF_8));
+                      fos.flush();
+                  }
+                  if (!tmp.renameTo(f)) {
+                      try (FileOutputStream fos = new FileOutputStream(f)) {
+                          fos.write(content.getBytes(StandardCharsets.UTF_8));
+                      }
+                      tmp.delete();
+                  }
+              }
+
+              private String readStream(InputStream is) throws Exception {
+                  ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                  byte[] buf = new byte[8192];
+                  int n;
+                  while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+                  return bos.toString("UTF-8");
               }
           }
           EOF
