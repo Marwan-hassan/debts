@@ -1684,7 +1684,7 @@
     <button id="subActivateBtn" class="btn btn-primary" style="width:100%; margin-top:9px; padding:11px;" onclick="activateSubscriptionCode()">✅ تفعيل الكود والدخول</button>
     <div class="grid-2" style="margin-top:8px;">
       <button id="subContactWaBtn" class="btn btn-success btn-sm" onclick="contactSellerForRenewal()">💬 واتساب للدفع</button>
-      <button id="subCheckRemoteBtn" class="btn btn-outline btn-sm" onclick="checkRemoteRenewalClick()">🔄 تحقق من التجديد</button>
+      <button id="subCheckRemoteBtn" class="btn btn-outline btn-sm" onclick="checkRemoteRenewalClick()">🔄 استعادة اشتراك جهازي</button>
     </div>
     <div id="subErr" style="color:var(--danger); font-size:0.81rem; font-weight:700; margin-top:8px; min-height:18px;"></div>
 
@@ -2938,7 +2938,9 @@ document.addEventListener("keydown", e => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && portalMode !== "public") {
     if (!enforceSubscriptionGate()) {
-      if (navigator.onLine) syncRemoteSubscriptionStatus(false);
+      if (navigator.onLine && state.subscription && state.subscription.status !== "unpaid") {
+        syncRemoteSubscriptionStatus(false);
+      }
       return;
     }
     if (navigator.onLine) syncRemoteSubscriptionStatus(false);
@@ -8657,67 +8659,88 @@ async function redeemCodeOnline(rawCode) {
   }
 
   if (!getRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v6.json)" };
+    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v7.json)" };
   }
 
   const serverNow = parseServerNowFromRes(getRes);
   const data = await getRes.json();
 
-  // Check existing record on THIS SAME device (for same-code reactivation after uninstall/reinstall & preserving history)
+  // Fetch existing record on THIS SAME device
   let existingDev = null;
   try {
     const devRes = await fbAuthFetch(activeUrl, { cache: "no-store" }, 10000);
     if (devRes.ok) existingDev = await devRes.json();
   } catch (_) {}
 
-  // If code is no longer in /licenses/codes, check if THIS SAME device activated this exact code before!
+  // Helper to restore an already-bound subscription ONLY on the exact same device
+  async function restoreSameDeviceSubscription() {
+    if (!existingDev) {
+      return { ok: false, msg: "🚫 تم إلغاء أو حذف اشتراك هذا الجهاز من قِبل الإدارة — يرجى استخدام كود اشتراك جديد" };
+    }
+    if (existingDev.status === "revoked") {
+      return { ok: false, msg: "🚫 تم إيقاف اشتراك هذا الجهاز مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة" };
+    }
+    if (existingDev.status === "active" && Number(existingDev.expiresAt) > serverNow) {
+      await reclaimSameDeviceOwnerUid(db, devId, existingDev, serverNow);
+      const expAt = Number(existingDev.expiresAt);
+      const daysLeft = Math.max(1, Math.ceil((expAt - serverNow) / 86400000));
+      state.subscription = {
+        deviceId: devId,
+        status: "active",
+        planLabel: existingDev.planLabel || "اشتراك فعّال",
+        days: Number(existingDev.days) || daysLeft,
+        activatedAt: Number(existingDev.activatedAt) || serverNow,
+        expiresAt: expAt,
+        lastSeenAt: serverNow,
+        lastCode: existingDev.lastCode || code,
+        email: existingDev.clientEmail || (state.subscription && state.subscription.email) || "",
+        trialUsed: !!(existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D" || (state.subscription && state.subscription.trialUsed)),
+        syncedToServer: true,
+        sig: ""
+      };
+      state.subscription.sig = computeSubIntegritySig(state.subscription);
+      saveState(null, true);
+      syncShopMetaToDb();
+      return {
+        ok: true,
+        restored: true,
+        days: daysLeft,
+        planLabel: `${state.subscription.planLabel} — متبقي ${daysLeft} يوم`,
+        expiresAt: expAt
+      };
+    }
+    const expDateTxt = existingDev.expiresAt ? new Date(existingDev.expiresAt).toLocaleDateString("en-GB") : "";
+    return {
+      ok: false,
+      msg: `⏳ انتهت مدة هذا الكود على جهازك${expDateTxt ? " بتاريخ " + expDateTxt : ""} — يرجى إدخال كود تجديد جديد`
+    };
+  }
+
+  // Case 1: Code is already BOUND to a device
+  if (data && (data.status === "bound" || data.boundDeviceId)) {
+    const boundId = String(data.boundDeviceId || "").trim();
+    if (boundId && boundId !== devId) {
+      return { ok: false, msg: "🚫 هذا الكود مرتبط بجهاز آخر ولا يمكن استخدامه على هذا الجهاز!" };
+    }
+    if (boundId === devId) {
+      return await restoreSameDeviceSubscription();
+    }
+    return { ok: false, msg: "❌ كود التفعيل غير صالح للاستخدام على هذا الجهاز" };
+  }
+
+  // Case 2: Code does not exist in /licenses/codes (invalid OR legacy deleted code)
   if (!data || !Number(data.days) || Number(data.days) <= 0 || data.status === "used") {
     const usedHere = existingDev && (
       String(existingDev.lastCode || "").toUpperCase() === code ||
       (existingDev.usedCodes && existingDev.usedCodes[code])
     );
     if (usedHere) {
-      if (existingDev.status === "revoked") {
-        return { ok: false, msg: "🚫 تم إيقاف اشتراك هذا الجهاز مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة" };
-      }
-      if (existingDev.status === "active" && Number(existingDev.expiresAt) > serverNow) {
-        await reclaimSameDeviceOwnerUid(db, devId, existingDev, serverNow);
-        const expAt = Number(existingDev.expiresAt);
-        const daysLeft = Math.max(1, Math.ceil((expAt - serverNow) / 86400000));
-        state.subscription = {
-          deviceId: devId,
-          status: "active",
-          planLabel: existingDev.planLabel || "اشتراك فعّال",
-          days: Number(existingDev.days) || daysLeft,
-          activatedAt: Number(existingDev.activatedAt) || serverNow,
-          expiresAt: expAt,
-          lastSeenAt: serverNow,
-          lastCode: existingDev.lastCode || code,
-          email: existingDev.clientEmail || (state.subscription && state.subscription.email) || "",
-          trialUsed: !!(existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D" || (state.subscription && state.subscription.trialUsed)),
-          syncedToServer: true,
-          sig: ""
-        };
-        state.subscription.sig = computeSubIntegritySig(state.subscription);
-        saveState(null, true);
-        syncShopMetaToDb();
-        return {
-          ok: true,
-          restored: true,
-          days: daysLeft,
-          planLabel: `${state.subscription.planLabel} — متبقي ${daysLeft} يوم`,
-          expiresAt: expAt
-        };
-      }
-      const expDateTxt = existingDev.expiresAt ? new Date(existingDev.expiresAt).toLocaleDateString("en-GB") : "";
-      return {
-        ok: false,
-        msg: `⏳ هذا الكود استُخدم مسبقاً على جهازك وانتهت مدته${expDateTxt ? " بتاريخ " + expDateTxt : ""} — يرجى إدخال كود تجديد جديد`
-      };
+      return await restoreSameDeviceSubscription();
     }
     return { ok: false, msg: "❌ كود التفعيل غير صحيح أو تم استخدامه على جهاز آخر" };
   }
 
+  // Case 3: Fresh UNUSED code -> Activate & permanently bind to THIS device (devId)
   const days = Math.round(Number(data.days));
   const remoteExp = (existingDev && existingDev.status === "active" && Number(existingDev.expiresAt) > serverNow)
     ? Number(existingDev.expiresAt)
@@ -8745,10 +8768,11 @@ async function redeemCodeOnline(rawCode) {
     (existingDev && (existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D"))
   );
 
-  // Record active device in Firebase BEFORE deleting code so RTDB rules can verify code existence
+  // Step A: Record active device in Firebase BEFORE binding code (while code.status !== 'bound')
+  let authObj = null;
   let actPutRes;
   try {
-    const authObj = await ensureFirebaseAuth(false);
+    authObj = await ensureFirebaseAuth(false);
     actPutRes = await fbAuthFetch(activeUrl, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -8776,22 +8800,32 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
   }
   if (!actPutRes || !actPutRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v6.json)" };
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v7.json)" };
   }
 
-  // Immediately delete the code from /licenses/codes so NO OTHER DEVICE can ever use it
-  // (This device keeps a record of it in licenses/active/$deviceId/usedCodes so reinstalling on THIS SAME device recognizes it!)
-  let delRes;
+  // Step B: Permanently bind this code to THIS device ID in /licenses/codes/$code
+  // So reinstalling on THIS SAME device allows entering the same code again, while ANY OTHER device is rejected!
+  let bindRes;
   try {
-    delRes = await fbAuthFetch(codeUrl, { method: "DELETE" }, 12000);
+    bindRes = await fbAuthFetch(codeUrl, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "bound",
+        boundDeviceId: devId,
+        boundOwnerUid: (authObj && authObj.uid) ? authObj.uid : "",
+        activatedAt: serverNow,
+        expiresAt: newExpiresAt
+      })
+    }, 12000);
   } catch (_) {
-    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء تثبيت التفعيل، حاول مرة أخرى" };
+    return { ok: false, msg: "⚠️ انقطع الاتصال أثناء ربط الكود بالجهاز، حاول مرة أخرى" };
   }
-  if (!delRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر إتمام التفعيل — تحقق من صلاحية الكتابة في Firebase" };
+  if (!bindRes.ok) {
+    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v7.json في Firebase" };
   }
 
-  const finalNow = parseServerNowFromRes(delRes);
+  const finalNow = parseServerNowFromRes(bindRes);
   state.subscription = {
     deviceId: devId,
     status: "active",
@@ -9218,7 +9252,7 @@ async function finishVerifiedPersonalEmailTrial(session) {
   }
 
   if (!actRes.ok) {
-    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v6.json في Firebase";
+    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v7.json في Firebase";
     return;
   }
 
@@ -10069,7 +10103,9 @@ function stopColloquialVoiceInput() {
   setTimeout(hideAppSplash, 480);
 
   if (!enforceSubscriptionGate()) {
-    if (navigator.onLine) syncRemoteSubscriptionStatus(false);
+    if (navigator.onLine && state.subscription && state.subscription.status !== "unpaid") {
+      syncRemoteSubscriptionStatus(false);
+    }
     return;
   }
   if (state.settings.pin) {
