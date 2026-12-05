@@ -2361,6 +2361,7 @@
     <div class="tabs">
       <button class="tab-btn on" id="bulkTabOverdue" onclick="switchBulkTab('overdue')">⏰ المتأخرون (<span id="bulkCntOverdue">0</span>)</button>
       <button class="tab-btn" id="bulkTabLimit" onclick="switchBulkTab('limit')">🚨 الحد المسموح (<span id="bulkCntLimit">0</span>)</button>
+      <button class="tab-btn" id="bulkTabAll" onclick="switchBulkTab('all')">👥 الكل (<span id="bulkCntAll">0</span>)</button>
     </div>
     <div class="row" style="justify-content:space-between; margin-bottom:8px;">
       <button class="btn btn-outline btn-xs" onclick="toggleSelectAllBulk()">☑️ تحديد الكل / إلغاء الكل</button>
@@ -2373,11 +2374,12 @@
         <button type="button" class="btn btn-outline btn-xs" onclick="resetBulkDefaultMessage()">↺ النص الافتراضي</button>
       </div>
       <textarea id="bulkMsgTxt" rows="3"></textarea>
+      <div class="mu" style="font-size:0.72rem; margin-top:4px;">💡 يُستبدل تلقائياً لكل زبون: <code>{name}</code> اسم الزبون • <code>{amount}</code> المبلغ • <code>{shop}</code> اسم المحل</div>
     </div>
     <div id="bulkWaBar" style="background:var(--success-bg); border:1px solid var(--success-border); border-radius:10px; padding:9px; margin-bottom:10px;" hidden>
       <div style="font-size:0.82rem; font-weight:800; color:#15803d; margin-bottom:6px;" id="bulkWaStatus"></div>
       <div class="row">
-        <button class="btn btn-success btn-sm" style="flex:1;" onclick="sendNextBulkWa()">🟢 إرسال التالي عبر واتساب</button>
+        <button id="bulkNextQueueBtn" class="btn btn-success btn-sm" style="flex:1;" onclick="sendNextBulkWa()">🟢 إرسال التالي عبر واتساب</button>
         <button class="btn btn-outline btn-sm" onclick="stopBulkWa()">إنهاء</button>
       </div>
     </div>
@@ -3393,7 +3395,176 @@ function saveState(queueSyncCustId = null, skipMultiPush = false) {
     clearTimeout(multiSyncDebounce);
     multiSyncDebounce = setTimeout(() => { syncMultiDeviceNow(false); }, 1800);
   }
+  if (!portalMode && !state._lockedVault && state.customers.length > 0) {
+    scheduleAutoBackupSync();
+  }
 }
+
+/* ==================== Code-Bound Auto-Backup, Background Sync & Auto-Restore ==================== */
+let autoBackupTimer = null;
+let autoBackupInFlight = false;
+
+function getAutoBackupPassphrase(devId, codeRef) {
+  const cleanCode = String(codeRef || "TRIAL-3D").trim().toUpperCase() || "TRIAL-3D";
+  return `DFTR_SHOP_BK_V1::${String(devId || "").trim()}::${cleanCode}`;
+}
+
+function buildAutoBackupSnapshot(codeRef) {
+  return {
+    v: 6,
+    savedAt: Date.now(),
+    deviceId: getOrCreateDeviceId(),
+    codeRef: String(codeRef || (state.subscription && state.subscription.lastCode) || "TRIAL-3D").trim().toUpperCase(),
+    by: state.settings.deviceUser || "",
+    settings: {
+      cur: "₪",
+      shopName: state.settings.shopName || "دفتر الديون الذكي",
+      shopPhone: state.settings.shopPhone || "",
+      shopAddress: state.settings.shopAddress || "",
+      shopLogo: state.settings.shopLogo || "",
+      themeColor: state.settings.themeColor || "#0f766e",
+      defLimit: state.settings.defLimit || 2000,
+      tpl: state.settings.tpl || { ...DEFAULT_TPL }
+    },
+    deletedCustIds: state.deletedCustIds || {},
+    deletedTxIds: state.deletedTxIds || {},
+    auditLog: (state.auditLog || []).slice(0, 250),
+    customers: state.customers || []
+  };
+}
+
+function saveNativeBackgroundBackupPkg(dbUrl, devId, authObj, encPayload, dirty, expiredUploaded) {
+  try {
+    if (!(window.AndroidBridge && typeof window.AndroidBridge.saveBackgroundBackupPackage === "function")) return;
+    let cachedAuth = authObj;
+    if (!cachedAuth) {
+      try { cachedAuth = JSON.parse(localStorage.getItem(FB_AUTH_CACHE_KEY) || "null"); } catch (_) {}
+    }
+    const pkg = {
+      dbUrl: dbUrl || getCleanRtdbUrl(),
+      deviceId: devId || getOrCreateDeviceId(),
+      apiKey: FIREBASE_WEB_API_KEY,
+      idToken: (cachedAuth && cachedAuth.idToken) ? cachedAuth.idToken : "",
+      refreshToken: (cachedAuth && cachedAuth.refreshToken) ? cachedAuth.refreshToken : "",
+      expiresAt: Number((state.subscription && state.subscription.expiresAt) || 0),
+      dirty: !!dirty,
+      expiredUploaded: !!expiredUploaded,
+      backupPayload: encPayload
+    };
+    window.AndroidBridge.saveBackgroundBackupPackage(JSON.stringify(pkg));
+  } catch (_) {}
+}
+
+async function syncDeviceAutoBackup({ uploadNow = true, isExpiredSync = false, force = false } = {}) {
+  if (portalMode === "public" || state._lockedVault) return false;
+  if (!force && (!Array.isArray(state.customers) || state.customers.length === 0)) return false;
+  if (autoBackupInFlight && !isExpiredSync) return false;
+
+  const db = getCleanRtdbUrl();
+  const devId = getOrCreateDeviceId();
+  if (!db || !devId) return false;
+
+  const codeRef = String((state.subscription && state.subscription.lastCode) || "TRIAL-3D").trim().toUpperCase();
+  autoBackupInFlight = true;
+  try {
+    const snap = buildAutoBackupSnapshot(codeRef);
+    const pass = getAutoBackupPassphrase(devId, codeRef);
+    const enc = await encryptJsonPayload(snap, pass);
+    enc.deviceId = devId;
+    enc.shopName = state.settings.shopName || "دفتر الديون الذكي";
+    enc.codeRef = codeRef;
+    enc.custCount = state.customers.length;
+    enc.updatedAt = Date.now();
+    enc.expiresAt = Number((state.subscription && state.subscription.expiresAt) || 0);
+    enc.expiredSync = !!isExpiredSync;
+
+    let authObj = null;
+    try { authObj = await ensureFirebaseAuth(false); } catch (_) {}
+
+    // Always stage encrypted backup on Android storage so WorkManager syncs it even if app is closed or expired
+    saveNativeBackgroundBackupPkg(db, devId, authObj, enc, true, false);
+
+    if (!uploadNow || !navigator.onLine) return false;
+
+    await claimShopOwnerUid(db);
+    const res = await fbAuthFetch(`${getShopDbRoot(db)}/autoBackup.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(enc)
+    }, 15000);
+    if (res && res.ok) {
+      saveNativeBackgroundBackupPkg(db, devId, authObj, enc, false, !!isExpiredSync);
+      state.subscription.lastAutoBackupAt = Date.now();
+      if (isExpiredSync) state.subscription.expiredBackupSyncedAt = Date.now();
+      writeRawStorageSnapshot();
+      return true;
+    }
+  } catch (_) {} finally {
+    autoBackupInFlight = false;
+  }
+  return false;
+}
+
+function scheduleAutoBackupSync() {
+  if (portalMode === "public" || state._lockedVault || !state.customers.length) return;
+  clearTimeout(autoBackupTimer);
+  autoBackupTimer = setTimeout(() => {
+    syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: false });
+  }, 3200);
+}
+
+async function restoreDeviceAutoBackupIfEmpty(enteredCode = "") {
+  if (portalMode === "public" || state._lockedVault) return 0;
+  if (Array.isArray(state.customers) && state.customers.length > 0) return 0;
+  if (!navigator.onLine) return 0;
+
+  const db = getCleanRtdbUrl();
+  const devId = getOrCreateDeviceId();
+  if (!db || !devId) return 0;
+
+  try {
+    const res = await fbAuthFetch(`${getShopDbRoot(db)}/autoBackup.json`, { cache: "no-store" }, 12000);
+    if (!res || !res.ok) return 0;
+    const bundle = await res.json();
+    if (!bundle || !bundle.ct) return 0;
+
+    const candidates = Array.from(new Set([
+      bundle.codeRef,
+      enteredCode,
+      state.subscription && state.subscription.lastCode,
+      "TRIAL-3D"
+    ].map(x => String(x || "").trim().toUpperCase()).filter(Boolean)));
+
+    let restored = null;
+    for (const cRef of candidates) {
+      try {
+        restored = await decryptJsonPayload(bundle, getAutoBackupPassphrase(devId, cRef));
+        if (restored && Array.isArray(restored.customers)) break;
+      } catch (_) {}
+    }
+    if (!restored || !Array.isArray(restored.customers) || restored.customers.length === 0) return 0;
+
+    state.customers = restored.customers.map(ensureCustomerSchema);
+    if (restored.settings) {
+      const keepRtdb = state.settings.rtdbUrl;
+      const keepSite = state.settings.siteBaseUrl;
+      state.settings = Object.assign({}, state.settings, restored.settings);
+      state.settings.rtdbUrl = keepRtdb || DEFAULT_RTDB_URL;
+      state.settings.siteBaseUrl = keepSite || DEFAULT_SITE_BASE_URL;
+      state.settings.cur = "₪";
+      state.settings.tpl = Object.assign({}, DEFAULT_TPL, restored.settings.tpl || {});
+    }
+    state.deletedCustIds = restored.deletedCustIds || {};
+    state.deletedTxIds = restored.deletedTxIds || {};
+    if (Array.isArray(restored.auditLog)) state.auditLog = restored.auditLog;
+    state.settings.onboarded = true;
+    saveState(null, true);
+    return state.customers.length;
+  } catch (_) {
+    return 0;
+  }
+}
+
 
 /* ==================== Cloud Sync & Self-Contained Permanent Links ==================== */
 function sanitizeRtdbUrl(raw) {
@@ -3835,6 +4006,12 @@ window.addEventListener("online", () => {
   updateSyncBadge();
   if (portalMode !== "public") {
     setTimeout(() => syncRemoteSubscriptionStatus(false), 600);
+    const evNow = getSubscriptionEvaluation();
+    if (!evNow.allowed && evNow.reason === "expired" && state.customers.length > 0 && !state.subscription.expiredBackupSyncedAt) {
+      setTimeout(() => syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: true }), 900);
+    } else if (evNow.allowed && state.customers.length > 0) {
+      setTimeout(() => syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: false }), 1600);
+    }
   }
   const pending = getPendingSyncCount();
   const hasDb = !!getCleanRtdbUrl();
@@ -4149,7 +4326,70 @@ function applyBotToCustomer(custId) {
   pendingPickBot = null;
 }
 
-function commitBotTx(c, type, amount, note, forceOverLimit = false) {
+const DUPLICATE_TX_WINDOW_MS = 10 * 60 * 1000;
+
+function findRecentDuplicateTx(c, type, amount, excludeTxId = null) {
+  if (!c || !Array.isArray(c.tx) || !(amount > 0)) return null;
+  const now = Date.now();
+  const matches = c.tx.filter(t => {
+    if (!t || t.id === excludeTxId) return false;
+    if (t.type !== type) return false;
+    if (Math.abs((Number(t.amount) || 0) - amount) >= 0.005) return false;
+    const ts = Number(t.ts) || 0;
+    const age = now - ts;
+    return age >= -60000 && age <= DUPLICATE_TX_WINDOW_MS;
+  });
+  if (!matches.length) return null;
+  matches.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+  return matches[0];
+}
+
+async function checkRecentDuplicateAcrossDevices(custId, type, amount, excludeTxId = null) {
+  let c = state.customers.find(x => x.id === custId);
+  if (!c) return { customer: null, dup: null };
+  let dup = findRecentDuplicateTx(c, type, amount, excludeTxId);
+  if (!dup && state.settings.multiDeviceAuto && state.settings.cloudWorkspace && state.settings.cloudPassphrase && navigator.onLine) {
+    try {
+      await Promise.race([
+        syncMultiDeviceNow(false),
+        new Promise(resolve => setTimeout(resolve, 2600))
+      ]);
+      c = state.customers.find(x => x.id === custId);
+      if (c) dup = findRecentDuplicateTx(c, type, amount, excludeTxId);
+    } catch (_) {}
+  }
+  return { customer: c, dup };
+}
+
+function buildDuplicateAlertText(c, dup, type, amount) {
+  const meta = txTypeMeta(type);
+  const mins = Math.max(0, Math.round((Date.now() - (Number(dup.ts) || Date.now())) / 60000));
+  const agoTxt = mins < 1 ? "قبل أقل من دقيقة" : (mins === 1 ? "قبل دقيقة واحدة" : mins === 2 ? "قبل دقيقتين" : `قبل ${mins} دقائق`);
+  const byTxt = dup.by ? dup.by : "أحد مستخدمي الدفتر";
+  const timeTxt = dup.time ? ` (الساعة ${dup.time})` : "";
+  const noteTxt = dup.note ? `
+الملاحظة السابقة: ${dup.note}` : "";
+  return `تم تسجيل نفس المبلغ (${fmt(amount)} — ${meta.label}) للزبون «${c.name}» ${agoTxt}${timeTxt}.
+بواسطة: ${byTxt}${noteTxt}
+
+هل تريد فعلاً إضافة نفس المبلغ مرة أخرى أم إلغاء التكرار؟`;
+}
+
+async function commitBotTx(c, type, amount, note, forceOverLimit = false, forceDuplicate = false) {
+  if (!forceDuplicate && amount > 0) {
+    const chk = await checkRecentDuplicateAcrossDevices(c.id, type, amount, null);
+    if (chk.customer) c = chk.customer;
+    if (chk.dup) {
+      uiDialog({
+        title: "⚠️ تنبيه: تم إضافة نفس المبلغ خلال آخر 10 دقائق!",
+        msg: buildDuplicateAlertText(c, chk.dup, type, amount),
+        okText: "نعم، أضفه مرة أخرى",
+        cancelText: "إلغاء (عدم التكرار)",
+        onOk: () => commitBotTx(c, type, amount, note, forceOverLimit, true)
+      });
+      return;
+    }
+  }
   if (!forceOverLimit && type === "debt" && c.limit > 0) {
     const curBal = calcBalance(c);
     const projected = Math.round((curBal + amount) * 100) / 100;
@@ -4160,7 +4400,7 @@ function commitBotTx(c, type, amount, note, forceOverLimit = false) {
         msg: `الزبون: ${c.name}\nالرصيد الحالي: ${fmt(curBal)}\nالدين الجديد: ${fmt(amount)}\nالرصيد بعد الإضافة: ${fmt(projected)}\nالحد المسموح: ${fmt(c.limit)} (تجاوز بمقدار ${fmt(excess)})\n\nهل تريد اعتماد هذه الحركة رغم تجاوز الحد؟`,
         okText: "✅ اعتماد رغم التجاوز",
         cancelText: "إلغاء",
-        onOk: () => commitBotTx(c, type, amount, note, true)
+        onOk: () => commitBotTx(c, type, amount, note, true, true)
       });
       return;
     }
@@ -4863,8 +5103,8 @@ function setFullPayAmt(bal) {
   onTxAmtInput();
 }
 
-function saveTxModal(forceOverLimit = false) {
-  const c = state.customers.find(x => x.id === txCtx.custId);
+async function saveTxModal(forceOverLimit = false, forceDuplicate = false) {
+  let c = state.customers.find(x => x.id === txCtx.custId);
   if (!c) return;
   const rawAmt = $("txAmt").value.trim();
   const amount = rawAmt ? (evalMathExpr(rawAmt) || 0) : 0;
@@ -4873,6 +5113,20 @@ function saveTxModal(forceOverLimit = false) {
 
   if (!(amount > 0) && !(discAmt > 0)) {
     return showToast("⚠️ يرجى إدخال مبلغ صحيح أكبر من صفر");
+  }
+  if (!txCtx.editTxId && !forceDuplicate && amount > 0) {
+    const chk = await checkRecentDuplicateAcrossDevices(c.id, type, amount, null);
+    if (chk.customer) c = chk.customer;
+    if (chk.dup) {
+      uiDialog({
+        title: "⚠️ تنبيه: تم إضافة نفس المبلغ خلال آخر 10 دقائق!",
+        msg: buildDuplicateAlertText(c, chk.dup, type, amount),
+        okText: "نعم، أضفه مرة أخرى",
+        cancelText: "إلغاء (عدم التكرار)",
+        onOk: () => saveTxModal(forceOverLimit, true)
+      });
+      return;
+    }
   }
   if (!forceOverLimit && type === "debt" && c.limit > 0 && amount > 0) {
     let baseBal = calcBalance(c);
@@ -4888,7 +5142,7 @@ function saveTxModal(forceOverLimit = false) {
         msg: `الزبون: ${c.name}\nالرصيد الحالي: ${fmt(baseBal)}\nالدين المدخل: ${fmt(amount)}\nالرصيد المتوقع: ${fmt(projected)}\nالحد المسموح: ${fmt(c.limit)} (تجاوز بمقدار ${fmt(excess)})\n\nهل تريد حفظ الحركة رغم تجاوز الحد؟`,
         okText: "✅ حفظ رغم التجاوز",
         cancelText: "إلغاء",
-        onOk: () => saveTxModal(true)
+        onOk: () => saveTxModal(true, true)
       });
       return;
     }
@@ -5064,13 +5318,14 @@ function dispatchSingleMessage() {
   closeModal("sendMsgModal");
 }
 
-/* ==================== Bulk Reminder (2 Tabs + Checkboxes + Preserves Custom Message) ==================== */
+/* ==================== Bulk Reminder (3 Tabs: Overdue + Limit + All with {name}/{amount}) ==================== */
 function openBulkReminderModal() {
-  const { overdue, limit } = getBulkLists();
-  bulkCtx.tab = (overdue.length === 0 && limit.length > 0) ? "limit" : "overdue";
+  const { overdue, limit, all } = getBulkLists();
+  bulkCtx.tab = (overdue.length > 0) ? "overdue" : (limit.length > 0 ? "limit" : "all");
   bulkCtx.selectedIds = new Set();
   bulkCtx.waQueue = [];
   bulkCtx.waIdx = 0;
+  bulkCtx.queueChan = "wa";
   $("bulkWaBar").hidden = true;
   renderBulkReminderModal(true);
   openModal("bulkRemModal");
@@ -5085,7 +5340,8 @@ function getBulkLists() {
   };
   const overdue = state.customers.filter(c => customerStats(c).overdue).sort(byPhoneThenBal);
   const limit = state.customers.filter(c => customerStats(c).limitReached).sort(byPhoneThenBal);
-  return { overdue, limit };
+  const all = state.customers.slice().sort(byPhoneThenBal);
+  return { overdue, limit, all };
 }
 
 function switchBulkTab(tab) {
@@ -5097,11 +5353,23 @@ function switchBulkTab(tab) {
 
 function resetBulkDefaultMessage() {
   const shop = state.settings.shopName || "دفتر الديون الذكي";
-  if (bulkCtx.tab === "limit") {
-    $("bulkMsgTxt").value = `عزيزنا الزبون، وصل حسابكم إلى الحد المسموح. يرجى تسديد جزء من الرصيد المستحق للمتابعة. مع الشكر — ${shop}`;
+  if (bulkCtx.tab === "all") {
+    $("bulkMsgTxt").value = `مرحباً {name}، مبلغك {amount} لصالح ${shop}. نرجو منكم التسديد أو التواصل معنا عند الإمكان، وشكراً لحسن تعاونكم 🙏`;
+  } else if (bulkCtx.tab === "limit") {
+    $("bulkMsgTxt").value = `مرحباً {name}، مبلغك {amount} وقد وصل حسابك إلى الحد المسموح. يرجى تسديد جزء من الرصيد المستحق للمتابعة. مع الشكر — ${shop}`;
   } else {
-    $("bulkMsgTxt").value = `مرحباً، نذكّركم بلطف بوجود رصيد مستحق السداد لدى ${shop}. نشكركم على حسن تعاونكم 🙏`;
+    $("bulkMsgTxt").value = `مرحباً {name}، مبلغك {amount} مستحق السداد لصالح ${shop}. نشكركم على حسن تعاونكم 🙏`;
   }
+}
+
+function formatBulkMessageForCustomer(tpl, c) {
+  const shop = state.settings.shopName || "دفتر الديون الذكي";
+  const balTxt = fmt(calcBalance(c));
+  return String(tpl || "")
+    .split("{name}").join(c.name)
+    .split("{amount}").join(balTxt)
+    .split("{shop}").join(shop)
+    .replace(/عزيزنا الزبون/g, "عزيزي " + c.name);
 }
 
 function updateBulkSelectedCount() {
@@ -5109,13 +5377,15 @@ function updateBulkSelectedCount() {
 }
 
 function renderBulkReminderModal(resetText = false) {
-  const { overdue, limit } = getBulkLists();
+  const { overdue, limit, all } = getBulkLists();
   $("bulkCntOverdue").textContent = overdue.length;
   $("bulkCntLimit").textContent = limit.length;
+  $("bulkCntAll").textContent = all.length;
   $("bulkTabOverdue").classList.toggle("on", bulkCtx.tab === "overdue");
   $("bulkTabLimit").classList.toggle("on", bulkCtx.tab === "limit");
+  $("bulkTabAll").classList.toggle("on", bulkCtx.tab === "all");
 
-  const list = bulkCtx.tab === "overdue" ? overdue : limit;
+  const list = bulkCtx.tab === "overdue" ? overdue : (bulkCtx.tab === "limit" ? limit : all);
   const noPhoneCnt = list.filter(c => !c.phone && !c.phone2).length;
   const box = $("bulkCheckList");
 
@@ -5160,8 +5430,9 @@ function toggleBulkItem(id, checked) {
 }
 
 function toggleSelectAllBulk() {
-  const { overdue, limit } = getBulkLists();
-  const list = (bulkCtx.tab === "overdue" ? overdue : limit).filter(c => c.phone || c.phone2);
+  const { overdue, limit, all } = getBulkLists();
+  const baseList = bulkCtx.tab === "overdue" ? overdue : (bulkCtx.tab === "limit" ? limit : all);
+  const list = baseList.filter(c => c.phone || c.phone2);
   if (!list.length) return showToast("⚠️ أضف أرقام جوال للزبائن أولاً حتى تتمكن من إرسال التذكير لهم");
   if (bulkCtx.selectedIds.size === list.length) {
     bulkCtx.selectedIds.clear();
@@ -5177,13 +5448,31 @@ function toggleSelectAllBulk() {
 function sendBulkSmsNow() {
   const ids = Array.from(bulkCtx.selectedIds);
   if (!ids.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل من المربعات");
-  const phones = ids.map(id => {
-    const c = state.customers.find(x => x.id === id);
-    return c ? ("+" + getPreferredPhoneForSms(c)) : "";
-  }).filter(Boolean);
-  const msg = $("bulkMsgTxt").value.trim();
+  const custs = ids.map(id => state.customers.find(x => x.id === id)).filter(c => c && getPreferredPhoneForSms(c));
+  if (!custs.length) return showToast("⚠️ لا توجد أرقام جوال صالحة للمحددين");
+  const rawTpl = $("bulkMsgTxt").value.trim();
+  const hasPersonalTokens = rawTpl.includes("{name}") || rawTpl.includes("{amount}");
   const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-  openExternalLink(`sms:${phones.join(",")}${sep}body=${encodeURIComponent(msg)}`);
+
+  if (custs.length === 1) {
+    const c = custs[0];
+    const msg = formatBulkMessageForCustomer(rawTpl, c);
+    openExternalLink(`sms:+${getPreferredPhoneForSms(c)}${sep}body=${encodeURIComponent(msg)}`);
+    return;
+  }
+  if (hasPersonalTokens) {
+    bulkCtx.waQueue = custs;
+    bulkCtx.waIdx = 0;
+    bulkCtx.queueChan = "sms";
+    $("bulkWaBar").hidden = false;
+    $("bulkNextQueueBtn").textContent = "💬 إرسال SMS التالي بالاسم والمبلغ";
+    $("bulkNextQueueBtn").className = "btn btn-primary btn-sm";
+    sendNextBulkWa();
+    return;
+  }
+  const phones = custs.map(c => "+" + getPreferredPhoneForSms(c));
+  const genericMsg = rawTpl.split("{shop}").join(state.settings.shopName || "دفتر الديون الذكي");
+  openExternalLink(`sms:${phones.join(",")}${sep}body=${encodeURIComponent(genericMsg)}`);
 }
 
 function startBulkWaQueue() {
@@ -5191,7 +5480,10 @@ function startBulkWaQueue() {
   if (!ids.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل");
   bulkCtx.waQueue = ids.map(id => state.customers.find(x => x.id === id)).filter(Boolean);
   bulkCtx.waIdx = 0;
+  bulkCtx.queueChan = "wa";
   $("bulkWaBar").hidden = false;
+  $("bulkNextQueueBtn").textContent = "🟢 إرسال التالي عبر واتساب";
+  $("bulkNextQueueBtn").className = "btn btn-success btn-sm";
   sendNextBulkWa();
 }
 
@@ -5202,11 +5494,18 @@ function sendNextBulkWa() {
     return;
   }
   const c = bulkCtx.waQueue[bulkCtx.waIdx];
-  const phone = getPreferredPhoneForWa(c);
-  const msg = $("bulkMsgTxt").value.trim().replace(/عزيزنا الزبون/g, "عزيزي " + c.name);
+  const msg = formatBulkMessageForCustomer($("bulkMsgTxt").value.trim(), c);
   bulkCtx.waIdx++;
-  $("bulkWaStatus").textContent = `تم فتح واتساب لـ (${c.name}) — ${bulkCtx.waIdx} من ${bulkCtx.waQueue.length}`;
-  openExternalLink("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg));
+  if (bulkCtx.queueChan === "sms") {
+    const phone = getPreferredPhoneForSms(c);
+    const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+    $("bulkWaStatus").textContent = `تم فتح SMS لـ (${c.name} — ${fmt(calcBalance(c))}) — ${bulkCtx.waIdx} من ${bulkCtx.waQueue.length}`;
+    openExternalLink(`sms:+${phone}${sep}body=${encodeURIComponent(msg)}`);
+  } else {
+    const phone = getPreferredPhoneForWa(c);
+    $("bulkWaStatus").textContent = `تم فتح واتساب لـ (${c.name} — ${fmt(calcBalance(c))}) — ${bulkCtx.waIdx} من ${bulkCtx.waQueue.length}`;
+    openExternalLink("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg));
+  }
 }
 
 function stopBulkWa() {
@@ -6904,11 +7203,14 @@ function configurePin() {
         if (hashPin(clean) !== state.settings.pin) return showToast("❌ رمز PIN الحالي غير صحيح");
         state.settings.pin = null;
         state.settings.pinSalt = "";
+        state.settings.biometricEnabled = false;
+        clearNativeBiometricPin();
         runtimePinCryptoKey = null;
         runtimePinSecretStr = null;
         state._lockedVault = null;
         saveState();
         updateHeader();
+        updateBiometricUI();
         updateAutoLockUI();
         showToast("🔓 تم إلغاء رمز القفل");
       }
@@ -6936,6 +7238,7 @@ function configurePin() {
         }
         state.settings.pin = hashPin(clean);
         state._lockedVault = null;
+        saveNativeBiometricPin(clean);
         saveState();
         markUserActivity();
         updateHeader();
@@ -6948,17 +7251,24 @@ function configurePin() {
 
 function lockApp() {
   if (!state.settings.pin) return;
+  if (runtimePinSecretStr) {
+    saveNativeBiometricPin(runtimePinSecretStr);
+  }
   if (runtimePinCryptoKey || runtimePinSecretStr) {
     persistEncryptedStorageAsync();
   }
   $("lockShopTitle").textContent = state.settings.shopName || "دفتر الديون الذكي";
   $("pinInput").value = "";
   $("pinErr").textContent = "";
-  const canBio = !!(state.settings.biometricEnabled && isNativeBiometricAvailable() && !state._lockedVault);
+  const bioReady = isNativeBiometricAvailable();
+  const canBio = !!(state.settings.biometricEnabled && bioReady && (!state._lockedVault || hasNativeBiometricPin()));
   $("btnBiometricUnlock").hidden = !canBio;
+  if (state.settings.biometricEnabled && bioReady && state._lockedVault && !hasNativeBiometricPin()) {
+    $("pinErr").textContent = "أدخل رمز PIN هذه المرة فقط لربطه بالبصمة، وبعدها ستعمل البصمة مباشرة";
+  }
   $("lockScreen").hidden = false;
   if (canBio) {
-    setTimeout(() => triggerBiometricUnlock(), 150);
+    setTimeout(() => triggerBiometricUnlock(), 220);
   } else {
     setTimeout(() => $("pinInput").focus(), 50);
   }
@@ -6988,6 +7298,7 @@ async function tryUnlock() {
       runtimePinCryptoKey = await deriveLocalPinKey(v, b64ToBytes(state.settings.pinSalt));
       persistEncryptedStorageAsync();
     }
+    saveNativeBiometricPin(v);
     markUserActivity();
     $("lockScreen").hidden = true;
     document.body.classList.remove("privacy-blur");
@@ -8012,13 +8323,47 @@ async function syncMultiDeviceNow(manual = false) {
   }
 }
 
-/* ==================== 3. Biometric Lock Integration ==================== */
-function isNativeBiometricAvailable() {
+/* ==================== 3. Biometric Lock Integration (KeyStore-Backed) ==================== */
+function getNativeBiometricStatus() {
   try {
-    return !!(window.AndroidBridge && typeof window.AndroidBridge.isBiometricAvailable === "function" && window.AndroidBridge.isBiometricAvailable());
-  } catch (_) {
-    return false;
-  }
+    if (window.AndroidBridge && typeof window.AndroidBridge.getBiometricStatus === "function") {
+      return Number(window.AndroidBridge.getBiometricStatus());
+    }
+    if (window.AndroidBridge && typeof window.AndroidBridge.isBiometricAvailable === "function") {
+      return window.AndroidBridge.isBiometricAvailable() ? 0 : 12;
+    }
+  } catch (_) {}
+  return -1;
+}
+
+function isNativeBiometricAvailable() {
+  return getNativeBiometricStatus() === 0;
+}
+
+function saveNativeBiometricPin(pin) {
+  try {
+    if (pin && window.AndroidBridge && typeof window.AndroidBridge.saveBiometricPin === "function") {
+      return !!window.AndroidBridge.saveBiometricPin(String(pin));
+    }
+  } catch (_) {}
+  return false;
+}
+
+function hasNativeBiometricPin() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.hasBiometricPin === "function") {
+      return !!window.AndroidBridge.hasBiometricPin();
+    }
+  } catch (_) {}
+  return false;
+}
+
+function clearNativeBiometricPin() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.clearBiometricPin === "function") {
+      window.AndroidBridge.clearBiometricPin();
+    }
+  } catch (_) {}
 }
 
 function updateBiometricUI() {
@@ -8033,25 +8378,91 @@ function toggleBiometricSetting() {
   if (!state.settings.pin) {
     return showToast("⚠️ عيّن رمز PIN أولاً ثم فعّل الدخول بالبصمة");
   }
-  state.settings.biometricEnabled = !state.settings.biometricEnabled;
-  saveState();
-  updateBiometricUI();
-  if (state.settings.biometricEnabled && !isNativeBiometricAvailable()) {
-    showToast("✅ تم التفعيل — ستعمل البصمة تلقائياً عند فتح تطبيق الأندرويد على جوال يدعم البصمة");
-  } else {
-    showToast(state.settings.biometricEnabled ? "👆 تم تفعيل الدخول بالبصمة" : "تم إيقاف البصمة");
+  if (state.settings.biometricEnabled) {
+    state.settings.biometricEnabled = false;
+    clearNativeBiometricPin();
+    saveState();
+    updateBiometricUI();
+    showToast("تم إيقاف البصمة");
+    return;
   }
+
+  const bioSt = getNativeBiometricStatus();
+  if (bioSt === 11) {
+    return showToast("⚠️ يرجى تسجيل بصمة في إعدادات الجوال أولاً ثم أعد تفعيلها هنا");
+  }
+  if (bioSt > 0) {
+    return showToast("⚠️ هذا الجهاز لا يدعم البصمة أو حساس البصمة غير متاح حالياً");
+  }
+
+  if (runtimePinSecretStr) {
+    saveNativeBiometricPin(runtimePinSecretStr);
+    state.settings.biometricEnabled = true;
+    saveState();
+    updateBiometricUI();
+    showToast(isNativeBiometricAvailable()
+      ? "👆 تم تفعيل الدخول بالبصمة بنجاح!"
+      : "✅ تم التفعيل — ستعمل البصمة تلقائياً عند فتح تطبيق الأندرويد");
+    return;
+  }
+
+  uiDialog({
+    title: "👆 ربط رمز PIN بالبصمة",
+    msg: "أدخل رمز PIN الحالي مرة واحدة لربطه بأمان مع بصمة جهازك:",
+    input: true,
+    placeholder: "رمز PIN الحالي",
+    okText: "تفعيل البصمة",
+    cancelText: "إلغاء",
+    onOk: (val) => {
+      const clean = normalizeDigits(val);
+      if (hashPin(clean) !== state.settings.pin) return showToast("❌ رمز PIN غير صحيح");
+      runtimePinSecretStr = clean;
+      saveNativeBiometricPin(clean);
+      state.settings.biometricEnabled = true;
+      saveState();
+      updateBiometricUI();
+      showToast("👆 تم ربط وتفعيل البصمة بنجاح!");
+    }
+  });
 }
 
 function triggerBiometricUnlock() {
   if (!isNativeBiometricAvailable()) {
+    const bioSt = getNativeBiometricStatus();
+    if (bioSt === 11) return showToast("⚠️ لم يتم تسجيل بصمة في إعدادات الجوال");
     return showToast("⚠️ البصمة متاحة داخل تطبيق الأندرويد المثبّت على الجوال");
   }
-  window.__onBiometricResult = function(success, errMsg) {
+  window.__onBiometricResult = async function(success, errMsg, recoveredPin) {
     if (success) {
-      $("lockScreen").hidden = true;
-      document.body.classList.remove("privacy-blur");
-      renderAll();
+      try {
+        if (state._lockedVault) {
+          const cleanPin = normalizeDigits(recoveredPin || runtimePinSecretStr || "");
+          if (!cleanPin || hashPin(cleanPin) !== state.settings.pin) {
+            $("pinErr").textContent = "أدخل رمز PIN هذه المرة فقط لربطه بالبصمة، وبعدها ستعمل البصمة مباشرة";
+            $("pinInput").focus();
+            return;
+          }
+          const res = await decryptLocalVault(state._lockedVault, cleanPin);
+          runtimePinCryptoKey = res.key;
+          runtimePinSecretStr = cleanPin;
+          state.customers = (res.data.customers || []).map(ensureCustomerSchema);
+          state.deletedCustIds = res.data.deletedCustIds || {};
+          state.deletedTxIds = res.data.deletedTxIds || {};
+          state.syncQueue = res.data.syncQueue || { upserts: {}, deletes: {} };
+          state.auditLog = Array.isArray(res.data.auditLog) ? res.data.auditLog : [];
+          state.settings.cloudPassphrase = res.data.cloudPassphrase || "";
+          state.settings.cloudWorkspace = res.data.cloudWorkspace || "";
+          state._lockedVault = null;
+        }
+        markUserActivity();
+        $("lockScreen").hidden = true;
+        document.body.classList.remove("privacy-blur");
+        renderAll();
+        flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
+      } catch (_) {
+        $("pinErr").textContent = "تعذر فك الخزنة بالبصمة — أدخل رمز PIN هذه المرة فقط لإعادة الربط";
+        $("pinInput").focus();
+      }
     } else if (errMsg) {
       $("pinErr").textContent = errMsg;
     }
@@ -8569,9 +8980,14 @@ function enforceSubscriptionGate() {
   if (portalMode === "public") return true;
   const ev = getSubscriptionEvaluation();
   if (!ev.allowed) {
-    if (ev.reason === "expired" && state.subscription.status !== "expired") {
-      state.subscription.status = "expired";
-      writeRawStorageSnapshot();
+    if (ev.reason === "expired") {
+      if (state.subscription.status !== "expired") {
+        state.subscription.status = "expired";
+        writeRawStorageSnapshot();
+      }
+      if (!state.subscription.expiredBackupSyncedAt && state.customers.length > 0) {
+        syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: true });
+      }
     }
     showSubscriptionLockScreen(ev.reason);
     return false;
@@ -8659,7 +9075,7 @@ async function redeemCodeOnline(rawCode) {
   }
 
   if (!getRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v7.json)" };
+    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v8.json)" };
   }
 
   const serverNow = parseServerNowFromRes(getRes);
@@ -8701,9 +9117,11 @@ async function redeemCodeOnline(rawCode) {
       state.subscription.sig = computeSubIntegritySig(state.subscription);
       saveState(null, true);
       syncShopMetaToDb();
+      const restoredCusts = await restoreDeviceAutoBackupIfEmpty(code);
       return {
         ok: true,
         restored: true,
+        restoredCusts,
         days: daysLeft,
         planLabel: `${state.subscription.planLabel} — متبقي ${daysLeft} يوم`,
         expiresAt: expAt
@@ -8800,7 +9218,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
   }
   if (!actPutRes || !actPutRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v7.json)" };
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v8.json)" };
   }
 
   // Step B: Permanently bind this code to THIS device ID in /licenses/codes/$code
@@ -8822,7 +9240,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ انقطع الاتصال أثناء ربط الكود بالجهاز، حاول مرة أخرى" };
   }
   if (!bindRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v7.json في Firebase" };
+    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v8.json في Firebase" };
   }
 
   const finalNow = parseServerNowFromRes(bindRes);
@@ -8844,7 +9262,11 @@ async function redeemCodeOnline(rawCode) {
 
   saveState(null, true);
   syncShopMetaToDb();
-  return { ok: true, days, planLabel, expiresAt: newExpiresAt };
+  const restoredCusts = await restoreDeviceAutoBackupIfEmpty(code);
+  if (state.customers.length > 0) {
+    syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: false });
+  }
+  return { ok: true, restoredCusts, days, planLabel, expiresAt: newExpiresAt };
 }
 
 async function activateSubscriptionCode() {
@@ -8864,9 +9286,10 @@ async function activateSubscriptionCode() {
     }
     document.body.classList.remove("sub-locked");
     $("subscriptionScreen").hidden = true;
+    const dataRestoredMsg = res.restoredCusts > 0 ? ` — وتم استرجاع ${res.restoredCusts} زبون تلقائياً!` : "";
     showToast(res.restored
-      ? `✅ تم التعرف على كود جهازك وإعادة فتح اشتراكك (${res.planLabel})!`
-      : `🎉 تم التفعيل بنجاح (${res.planLabel})!`);
+      ? `✅ تم التعرف على كود جهازك وإعادة فتح اشتراكك (${res.planLabel})${dataRestoredMsg}`
+      : `🎉 تم التفعيل بنجاح (${res.planLabel})${dataRestoredMsg}`);
     if (state.settings.pin) {
       lockApp();
     } else {
@@ -9252,7 +9675,7 @@ async function finishVerifiedPersonalEmailTrial(session) {
   }
 
   if (!actRes.ok) {
-    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v7.json في Firebase";
+    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v8.json في Firebase";
     return;
   }
 
@@ -9390,6 +9813,7 @@ async function syncRemoteSubscriptionStatus(manual = false) {
         state.subscription.lastSeenAt = serverNow;
         state.subscription.sig = computeSubIntegritySig(state.subscription);
         saveState(null, true);
+        const restoredAutoCnt = await restoreDeviceAutoBackupIfEmpty(state.subscription.lastCode || "");
         document.body.classList.remove("sub-locked");
         $("subscriptionScreen").hidden = true;
         if (state.settings.pin && (state._lockedVault || !$("lockScreen").hidden)) {
@@ -9400,7 +9824,9 @@ async function syncRemoteSubscriptionStatus(manual = false) {
             setTimeout(openOnboardingWizard, 450);
           }
         }
-        showToast("✅ تم التعرف على اشتراك جهازك الثابت وفتح البرنامج تلقائياً!");
+        showToast(restoredAutoCnt > 0
+          ? `✅ تم فتح اشتراك جهازك واسترجاع ${restoredAutoCnt} زبون تلقائياً!`
+          : "✅ تم التعرف على اشتراك جهازك الثابت وفتح البرنامج تلقائياً!");
         return true;
       }
     }
@@ -9415,6 +9841,9 @@ async function syncRemoteSubscriptionStatus(manual = false) {
       state.subscription.status = "expired";
       state.subscription.lastSeenAt = serverNow;
       saveState(null, true);
+      if (state.customers.length > 0) {
+        syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: true });
+      }
       showSubscriptionLockScreen("expired");
       return false;
     }
@@ -10121,6 +10550,9 @@ function stopColloquialVoiceInput() {
   if (navigator.onLine) {
     setTimeout(() => syncRemoteSubscriptionStatus(false), 150);
     setTimeout(() => checkAppUpdates(false), 2200);
+    setTimeout(() => syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: false }), 3200);
+  } else {
+    setTimeout(() => syncDeviceAutoBackup({ uploadNow: false, isExpiredSync: false }), 2000);
   }
   if (state.settings.multiDeviceAuto && navigator.onLine) {
     setTimeout(() => syncMultiDeviceNow(false), 1400);
