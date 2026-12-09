@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com https://api.telegram.org;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -1950,12 +1950,15 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>📥 استيراد قائمة أسماء ومبالغ دفعة واحدة</span></div>
-      <p class="mu" style="margin-bottom:8px;">
-        اكتب كل زبون في سطر بصيغة: <code>الاسم المبلغ</code> أو <code>الاسم | 599123456 | المبلغ | الحد المسموح</code> — يتم تحويل الأرقام العربية إلى إنجليزية تلقائياً مع معاينة قبل الحفظ.
+      <div class="card-title"><span>📥 استيراد قائمة كبيرة دفعة واحدة (الاسم + المبلغ + الملاحظات / الجوال)</span></div>
+      <p class="mu" style="margin-bottom:8px; line-height:1.65;">
+        الصق قائمة كبيرة (حتى مئات الأسماء) — كل زبون في سطر بأي صيغة من التالي:<br/>
+        • <b>الاسم والمبلغ والملاحظات:</b> <code>أحمد علي 50 خضار وفواكه</code> أو <code>أحمد علي | 50 | خضار</code><br/>
+        • <b>مع رقم الجوال:</b> <code>محمد حسن 0599123456 120 بندورة</code> أو <code>محمد حسن | 0599123456 | 120 | بندورة</code><br/>
+        • <b>دفعة سداد:</b> ابدأ السطر بكلمة <code>دفع</code> مثل <code>دفع أحمد علي 50 كاش</code>
       </p>
-      <textarea id="bulkText" rows="4" placeholder="مروان 15&#10;أحمد علي | 599123456 | 500 | 3000" oninput="onBulkTextInput(this)"></textarea>
-      <button class="btn btn-primary" style="margin-top:8px;" onclick="importBulkText()">👁️ معاينة واستيراد القائمة</button>
+      <textarea id="bulkText" rows="6" placeholder="أحمد علي 50 خضار وفواكه&#10;محمد حسن 0599123456 120 بندورة وخيار&#10;خالد يوسف | 0597123456 | 250 | حساب قديم&#10;مروان 15" oninput="onBulkTextInput(this)"></textarea>
+      <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="importBulkText()">👁️ معاينة واستيراد القائمة</button>
     </div>
   </section>
 
@@ -2049,6 +2052,59 @@
         <button class="btn btn-outline" onclick="restoreEncryptedCloudBackup()">☁️ استعادة النسخة المشفّرة</button>
       </div>
 
+    </div>
+
+    <div class="card" style="border:1.5px solid var(--primary-border); background:linear-gradient(to left, #f0fdfa, #ffffff);">
+      <div class="card-title">
+        <span>🤖 ربط بوت واتساب وتيليجرام (مزامنة تلقائية)</span>
+        <span id="botSyncStatusBadge" class="badge b-mu">غير مفعّل</span>
+      </div>
+      <p class="mu" style="margin-bottom:10px; line-height:1.6;">
+        أرسل رسالة بصيغة <code>الاسم المبلغ الملاحظة</code> (أو <code>دفع الاسم المبلغ الملاحظة</code>) عبر <b>واتساب</b> أو <b>تيليجرام</b> ليُضاف السجل تلقائياً في الدفتر ويتزامن مع صفحة الزبون.
+      </p>
+
+      <div class="form-group">
+        <label>🔑 مفتاح ربط البوت السري (يُوضع في ملف <code>.env</code> لتشغيل بوت واتساب + تيليجرام معاً):</label>
+        <div class="row">
+          <input id="setBotSyncKey" type="text" dir="ltr" readonly style="font-family:ui-monospace,monospace; font-weight:900; text-align:center;" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyBotSyncKey()">📋 نسخ</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="regenerateBotSyncKey()">🔄 تجديد</button>
+        </div>
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:9px 10px; border-radius:10px; border:1px solid var(--border);">
+        <label for="setBotSyncEnabled" style="margin:0; cursor:pointer;">📡 استقبال حركات بوت واتساب/تيليجرام تلقائياً من Firebase</label>
+        <input id="setBotSyncEnabled" type="checkbox" style="width:20px; height:20px; accent-color:var(--primary); cursor:pointer;" onchange="saveBotIntegrationSettings(false)" />
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:9px 10px; border-radius:10px; border:1px solid var(--border);">
+        <label for="setBotAutoCreate" style="margin:0; cursor:pointer;">➕ إنشاء زبون جديد تلقائياً إذا لم يكن الاسم موجوداً</label>
+        <input id="setBotAutoCreate" type="checkbox" style="width:20px; height:20px; accent-color:var(--primary); cursor:pointer;" onchange="saveBotIntegrationSettings(false)" />
+      </div>
+
+      <div style="border-top:1px dashed var(--primary-border); padding-top:10px; margin-top:10px;">
+        <div style="font-size:0.84rem; font-weight:900; color:var(--primary-dark); margin-bottom:6px;">✈️ ربط بوت تيليجرام مباشرة داخل التطبيق (بدون أي سيرفر!)</div>
+        <div class="form-group">
+          <label>توكن بوت تيليجرام (من <code>@BotFather</code>):</label>
+          <input id="setTgBotToken" type="password" dir="ltr" autocomplete="off" placeholder="1234567890:AAHxxxx..." />
+        </div>
+        <div class="form-group">
+          <label>معرّف حسابك المسموح في تيليجرام (اختياري — أرسل <code>/myid</code> للبوت لمعرفته):</label>
+          <input id="setTgAllowedIds" type="text" dir="ltr" placeholder="مثال: 512345678 (أو عدة أرقام بينها فاصلة)" />
+        </div>
+        <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:9px 10px; border-radius:10px; border:1px solid var(--border);">
+          <label for="setTgDirectEnabled" style="margin:0; cursor:pointer;">⚡ تشغيل قراءة رسائل تيليجرام تلقائياً داخل التطبيق</label>
+          <input id="setTgDirectEnabled" type="checkbox" style="width:20px; height:20px; accent-color:var(--primary); cursor:pointer;" onchange="saveBotIntegrationSettings(false)" />
+        </div>
+      </div>
+
+      <div id="botSyncMetaLbl" class="mu" style="margin-bottom:9px; font-weight:700; font-size:0.78rem;"></div>
+
+      <div class="grid-3" style="gap:6px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveBotIntegrationSettings(true)">💾 حفظ الربط</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="syncAllBotsNow(true)">🔄 مزامنة البوت</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="testDirectTelegramBot()">🧪 فحص تيليجرام</button>
+      </div>
     </div>
 
     <div class="card">
@@ -2351,20 +2407,23 @@
   </div>
 </div>
 
-<!-- نافذة التذكير الجماعي للمتأخرين والحد المسموح -->
+<!-- نافذة التذكير الجماعي للمتأخرين والحد المسموح والكل -->
 <div class="modal-backdrop" id="bulkRemModal">
   <div class="modal">
     <div class="modal-header">
       <h3>📣 تذكير جماعي</h3>
       <button class="btn btn-outline btn-sm" onclick="closeModal('bulkRemModal')">✕</button>
     </div>
-    <div class="tabs">
-      <button class="tab-btn on" id="bulkTabOverdue" onclick="switchBulkTab('overdue')">⏰ المتأخرون (<span id="bulkCntOverdue">0</span>)</button>
-      <button class="tab-btn" id="bulkTabLimit" onclick="switchBulkTab('limit')">🚨 الحد المسموح (<span id="bulkCntLimit">0</span>)</button>
-      <button class="tab-btn" id="bulkTabAll" onclick="switchBulkTab('all')">👥 الكل (<span id="bulkCntAll">0</span>)</button>
+    <div class="tabs" style="gap:4px;">
+      <button class="tab-btn on" style="font-size:0.76rem; padding:7px 4px;" id="bulkTabOverdue" onclick="switchBulkTab('overdue')">⏰ المتأخرون (<span id="bulkCntOverdue">0</span>)</button>
+      <button class="tab-btn" style="font-size:0.76rem; padding:7px 4px;" id="bulkTabLimit" onclick="switchBulkTab('limit')">🚨 للحد (<span id="bulkCntLimit">0</span>)</button>
+      <button class="tab-btn" style="font-size:0.76rem; padding:7px 4px;" id="bulkTabAll" onclick="switchBulkTab('all')">👥 الكل (<span id="bulkCntAll">0</span>)</button>
     </div>
-    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-      <button class="btn btn-outline btn-xs" onclick="toggleSelectAllBulk()">☑️ تحديد الكل / إلغاء الكل</button>
+    <div class="row" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:5px;">
+      <div class="row" style="gap:5px;">
+        <button class="btn btn-outline btn-xs" onclick="toggleSelectAllBulk()">☑️ تحديد الكل</button>
+        <button class="btn btn-ghost btn-xs" onclick="selectBulkPositiveOnly()">💰 عليهم دين فقط</button>
+      </div>
       <span class="mu" id="bulkSelectedCount">المحدد: 0</span>
     </div>
     <div id="bulkCheckList" style="max-height:210px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px 8px; margin-bottom:10px;"></div>
@@ -2378,13 +2437,14 @@
     </div>
     <div id="bulkWaBar" style="background:var(--success-bg); border:1px solid var(--success-border); border-radius:10px; padding:9px; margin-bottom:10px;" hidden>
       <div style="font-size:0.82rem; font-weight:800; color:#15803d; margin-bottom:6px;" id="bulkWaStatus"></div>
+      <div id="bulkAutoProgressWrap" class="bar" style="margin-bottom:8px;" hidden><i id="bulkAutoProgressFill" style="width:0%; background:var(--primary); transition:width 0.2s;"></i></div>
       <div class="row">
         <button id="bulkNextQueueBtn" class="btn btn-success btn-sm" style="flex:1;" onclick="sendNextBulkWa()">🟢 إرسال التالي عبر واتساب</button>
-        <button class="btn btn-outline btn-sm" onclick="stopBulkWa()">إنهاء</button>
+        <button id="bulkStopBtn" class="btn btn-outline btn-sm" onclick="stopBulkWa()">إنهاء</button>
       </div>
     </div>
     <div class="grid-2">
-      <button class="btn btn-primary" onclick="sendBulkSmsNow()">💬 إرسال SMS جماعي بضغطة زر</button>
+      <button id="btnBulkSmsSend" class="btn btn-primary" onclick="sendBulkSmsNow()">💬 إرسال SMS تلقائي للكل</button>
       <button class="btn btn-success" onclick="startBulkWaQueue()">🟢 إرسال متتابع بواتساب</button>
     </div>
   </div>
@@ -2542,6 +2602,7 @@
             <th>الاسم</th>
             <th>الجوال</th>
             <th>المبلغ</th>
+            <th>الملاحظة</th>
             <th>الحالة</th>
           </tr>
         </thead>
@@ -2651,6 +2712,14 @@ let state = {
     multiDeviceAuto: false,
     lastMultiSyncAt: null,
     onboarded: false,
+    botSyncEnabled: false,
+    botSyncKey: "",
+    botAutoCreateCustomer: true,
+    tgDirectEnabled: false,
+    tgBotToken: "",
+    tgAllowedChatIds: "",
+    tgLastUpdateId: 0,
+    lastBotSyncAt: 0,
     siteBaseUrl: DEFAULT_SITE_BASE_URL,
     rtdbUrl: DEFAULT_RTDB_URL,
     tpl: { ...DEFAULT_TPL }
@@ -2672,6 +2741,7 @@ let state = {
   deletedCustIds: {},
   deletedTxIds: {},
   syncQueue: { upserts: {}, deletes: {} },
+  processedBotIds: {},
   auditLog: [],
   customers: []
 };
@@ -2947,8 +3017,11 @@ document.addEventListener("visibilitychange", () => {
     }
     if (navigator.onLine) syncRemoteSubscriptionStatus(false);
   }
-  if (!document.hidden && !portalMode && navigator.onLine && getPendingSyncCount() > 0) {
-    flushSyncQueue({ silentIfNoDb: true });
+  if (!document.hidden && !portalMode && navigator.onLine) {
+    if (getPendingSyncCount() > 0) flushSyncQueue({ silentIfNoDb: true });
+    if (state.settings.botSyncEnabled || (state.settings.tgDirectEnabled && state.settings.tgBotToken)) {
+      syncAllBotsNow(false);
+    }
   }
   if (!document.hidden) {
     if (checkAutoLockIdle()) return;
@@ -3157,14 +3230,17 @@ function persistEncryptedStorageAsync() {
     syncQueue: state.syncQueue,
     auditLog: state.auditLog || [],
     cloudPassphrase: state.settings.cloudPassphrase || "",
-    cloudWorkspace: state.settings.cloudWorkspace || ""
+    cloudWorkspace: state.settings.cloudWorkspace || "",
+    botSyncKey: state.settings.botSyncKey || "",
+    tgBotToken: state.settings.tgBotToken || "",
+    processedBotIds: state.processedBotIds || {}
   };
   encryptLocalVault(secretSlice, runtimePinCryptoKey, state.settings.pinSalt || "")
     .then(vault => {
       if (vault && vault.salt) state.settings.pinSalt = vault.salt;
       const shell = {
         encrypted: true,
-        settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "" }),
+        settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "", botSyncKey: "", tgBotToken: "" }),
         subscription: state.subscription,
         vault
       };
@@ -3181,7 +3257,7 @@ function writeRawStorageSnapshot() {
   if (state._lockedVault) {
     const shell = {
       encrypted: true,
-      settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "" }),
+      settings: Object.assign({}, state.settings, { cloudPassphrase: "", cloudWorkspace: "", botSyncKey: "", tgBotToken: "" }),
       subscription: state.subscription,
       vault: state._lockedVault
     };
@@ -3309,6 +3385,7 @@ function loadState() {
         state.deletedCustIds = parsed.deletedCustIds || {};
         state.deletedTxIds = parsed.deletedTxIds || {};
         state.syncQueue = parsed.syncQueue || { upserts: {}, deletes: {} };
+        state.processedBotIds = parsed.processedBotIds || {};
         state.auditLog = Array.isArray(parsed.auditLog) ? parsed.auditLog : [];
         let migratedTokens = false;
         state.customers = (parsed.customers || []).map(rawC => {
@@ -3397,6 +3474,10 @@ function saveState(queueSyncCustId = null, skipMultiPush = false) {
   }
   if (!portalMode && !state._lockedVault && state.customers.length > 0) {
     scheduleAutoBackupSync();
+    if (state.settings.botSyncEnabled && navigator.onLine) {
+      clearTimeout(window._botMetaTimer);
+      window._botMetaTimer = setTimeout(() => publishBotCustomerIndex(), 3500);
+    }
   }
 }
 
@@ -5445,19 +5526,52 @@ function toggleSelectAllBulk() {
   updateBulkSelectedCount();
 }
 
+function selectBulkPositiveOnly() {
+  const { overdue, limit, all } = getBulkLists();
+  const baseList = bulkCtx.tab === "overdue" ? overdue : (bulkCtx.tab === "limit" ? limit : all);
+  const list = baseList.filter(c => (c.phone || c.phone2) && calcBalance(c) > 0);
+  if (!list.length) return showToast("⚠️ لا يوجد زبائن عليهم دين موجب ولديهم رقم جوال في هذه القائمة");
+  bulkCtx.selectedIds.clear();
+  list.forEach(c => bulkCtx.selectedIds.add(c.id));
+  $("bulkCheckList").querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach(cb => {
+    cb.checked = bulkCtx.selectedIds.has(cb.dataset.bid);
+  });
+  updateBulkSelectedCount();
+  showToast(`✓ تم تحديد ${list.length} زبون عليهم دين`);
+}
+
 function sendBulkSmsNow() {
   const ids = Array.from(bulkCtx.selectedIds);
   if (!ids.length) return showToast("⚠️ حدّد زبوناً واحداً على الأقل من المربعات");
   const custs = ids.map(id => state.customers.find(x => x.id === id)).filter(c => c && getPreferredPhoneForSms(c));
   if (!custs.length) return showToast("⚠️ لا توجد أرقام جوال صالحة للمحددين");
   const rawTpl = $("bulkMsgTxt").value.trim();
+  if (!rawTpl) return showToast("⚠️ اكتب نص الرسالة أولاً");
+
+  // 1) Native Android APK: TRUE automatic background personalized SMS sending (0 manual taps per customer!)
+  if (window.AndroidBridge && typeof window.AndroidBridge.sendBulkSmsAuto === "function") {
+    const items = custs.map(c => ({
+      name: c.name,
+      phone: "+" + getPreferredPhoneForSms(c),
+      message: formatBulkMessageForCustomer(rawTpl, c)
+    }));
+    const samplePreview = items[0] ? `\n\nمثال لأول رسالة (${items[0].name}):\n«${items[0].message.slice(0, 110)}${items[0].message.length > 110 ? "..." : ""}»` : "";
+    uiDialog({
+      title: `📡 إرسال ${items.length} رسالة SMS تلقائياً`,
+      msg: `سيتم إرسال ${items.length} رسالة نصية SMS تلقائياً عبر شريحة جوالك — كل رسالة باسم الزبون ومبلغه تلقائياً دون الحاجة للضغط يدوياً لكل زبون.${samplePreview}\n\nهل تريد بدء الإرسال التلقائي الآن؟`,
+      okText: `📤 ابدأ الإرسال التلقائي (${items.length})`,
+      cancelText: "إلغاء",
+      onOk: () => startNativeAutoBulkSms(items)
+    });
+    return;
+  }
+
+  // 2) Browser fallback (outside Android APK)
   const hasPersonalTokens = rawTpl.includes("{name}") || rawTpl.includes("{amount}");
   const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-
   if (custs.length === 1) {
     const c = custs[0];
-    const msg = formatBulkMessageForCustomer(rawTpl, c);
-    openExternalLink(`sms:+${getPreferredPhoneForSms(c)}${sep}body=${encodeURIComponent(msg)}`);
+    openExternalLink(`sms:+${getPreferredPhoneForSms(c)}${sep}body=${encodeURIComponent(formatBulkMessageForCustomer(rawTpl, c))}`);
     return;
   }
   if (hasPersonalTokens) {
@@ -5465,14 +5579,64 @@ function sendBulkSmsNow() {
     bulkCtx.waIdx = 0;
     bulkCtx.queueChan = "sms";
     $("bulkWaBar").hidden = false;
+    $("bulkAutoProgressWrap").hidden = true;
+    $("bulkNextQueueBtn").hidden = false;
     $("bulkNextQueueBtn").textContent = "💬 إرسال SMS التالي بالاسم والمبلغ";
     $("bulkNextQueueBtn").className = "btn btn-primary btn-sm";
+    $("bulkStopBtn").textContent = "إنهاء";
     sendNextBulkWa();
     return;
   }
   const phones = custs.map(c => "+" + getPreferredPhoneForSms(c));
   const genericMsg = rawTpl.split("{shop}").join(state.settings.shopName || "دفتر الديون الذكي");
   openExternalLink(`sms:${phones.join(",")}${sep}body=${encodeURIComponent(genericMsg)}`);
+}
+
+function startNativeAutoBulkSms(items) {
+  bulkCtx.queueChan = "smsAuto";
+  $("bulkWaBar").hidden = false;
+  $("bulkAutoProgressWrap").hidden = false;
+  $("bulkAutoProgressFill").style.width = "3%";
+  $("bulkNextQueueBtn").hidden = true;
+  $("bulkStopBtn").textContent = "⏹️ إيقاف الإرسال";
+  $("bulkWaStatus").textContent = `📡 جاري بدء الإرسال التلقائي لـ ${items.length} رسالة SMS...`;
+  if ($("btnBulkSmsSend")) $("btnBulkSmsSend").disabled = true;
+
+  window.__onBulkSmsPermDenied = function() {
+    if ($("btnBulkSmsSend")) $("btnBulkSmsSend").disabled = false;
+    $("bulkWaBar").hidden = true;
+    $("bulkAutoProgressWrap").hidden = true;
+    showToast("⚠️ يلزم السماح بصلاحية إرسال الرسائل (SMS) ليتم الإرسال التلقائي بدون تدخل يدوي");
+  };
+
+  window.__onBulkSmsProgress = function(sent, failed, total, currentName, done, cancelled) {
+    const processed = sent + failed;
+    const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
+    $("bulkAutoProgressFill").style.width = pct + "%";
+    if (!done) {
+      $("bulkWaStatus").textContent = `📡 جاري الإرسال التلقائي: ${processed} من ${total}${currentName ? " — " + currentName : ""}${failed > 0 ? " (فشل: " + failed + ")" : ""}`;
+    } else {
+      if ($("btnBulkSmsSend")) $("btnBulkSmsSend").disabled = false;
+      bulkCtx.queueChan = "wa";
+      $("bulkStopBtn").textContent = "إغلاق";
+      if (cancelled) {
+        $("bulkWaStatus").textContent = `⏹️ تم إيقاف الإرسال — أُرسلت ${sent} رسالة من ${total}${failed > 0 ? " (فشل " + failed + ")" : ""}`;
+        showToast(`⏹️ تم إيقاف الإرسال بعد ${sent} رسالة`);
+      } else {
+        $("bulkWaStatus").textContent = failed > 0
+          ? `✅ انتهى الإرسال التلقائي: نجح ${sent} من ${total} (فشل ${failed})`
+          : `✅ تم إرسال جميع الرسائل (${sent} من ${total}) تلقائياً بنجاح!`;
+        showToast(`✅ تم إرسال ${sent} رسالة SMS تلقائياً بنجاح!`);
+      }
+    }
+  };
+
+  const ok = window.AndroidBridge.sendBulkSmsAuto(JSON.stringify(items));
+  if (!ok) {
+    if ($("btnBulkSmsSend")) $("btnBulkSmsSend").disabled = false;
+    $("bulkWaBar").hidden = true;
+    showToast("⚠️ تعذّر بدء الإرسال التلقائي — تأكد من عدم وجود إرسال آخر قيد التنفيذ");
+  }
 }
 
 function startBulkWaQueue() {
@@ -5482,8 +5646,11 @@ function startBulkWaQueue() {
   bulkCtx.waIdx = 0;
   bulkCtx.queueChan = "wa";
   $("bulkWaBar").hidden = false;
+  $("bulkAutoProgressWrap").hidden = true;
+  $("bulkNextQueueBtn").hidden = false;
   $("bulkNextQueueBtn").textContent = "🟢 إرسال التالي عبر واتساب";
   $("bulkNextQueueBtn").className = "btn btn-success btn-sm";
+  $("bulkStopBtn").textContent = "إنهاء";
   sendNextBulkWa();
 }
 
@@ -5509,9 +5676,19 @@ function sendNextBulkWa() {
 }
 
 function stopBulkWa() {
+  if (bulkCtx.queueChan === "smsAuto") {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.cancelBulkSmsAuto === "function") {
+        window.AndroidBridge.cancelBulkSmsAuto();
+      }
+    } catch (_) {}
+    if ($("btnBulkSmsSend")) $("btnBulkSmsSend").disabled = false;
+  }
   $("bulkWaBar").hidden = true;
+  $("bulkAutoProgressWrap").hidden = true;
   bulkCtx.waQueue = [];
   bulkCtx.waIdx = 0;
+  bulkCtx.queueChan = "wa";
 }
 
 /* ==================== Statement Preview, Print PDF & Save PNG ==================== */
@@ -6787,11 +6964,11 @@ function openImportPreviewModal(payload) {
   const items = payload.items || [];
   const newCnt = items.filter(x => x.isNew).length;
   const updCnt = items.length - newCnt;
-  const totalAmt = Math.round(items.reduce((a, x) => a + (Number(x.amount) || 0), 0) * 100) / 100;
+  const totalAmt = Math.round(items.reduce((a, x) => a + (x.type === "pay" ? -(Number(x.amount) || 0) : (Number(x.amount) || 0)), 0) * 100) / 100;
 
   $("impPrevStats").innerHTML = `
-    <div class="stat-tile teal"><span>الزبائن</span><b>${items.length}</b></div>
-    <div class="stat-tile green"><span>جدد</span><b>${newCnt}</b></div>
+    <div class="stat-tile teal"><span>السطور</span><b>${items.length}</b></div>
+    <div class="stat-tile green"><span>زبائن جدد</span><b>${newCnt}</b></div>
     <div class="stat-tile"><span>موجودون</span><b>${updCnt}</b></div>
     <div class="stat-tile red"><span>إجمالي المبالغ</span><b>${fmt(totalAmt)}</b></div>
   `;
@@ -6803,17 +6980,23 @@ function openImportPreviewModal(payload) {
     $("impPrevSkipped").hidden = true;
   }
 
-  const maxShow = 40;
-  const rowsHtml = items.slice(0, maxShow).map(x => `
+  const maxShow = 100;
+  const rowsHtml = items.slice(0, maxShow).map(x => {
+    const isPay = x.type === "pay";
+    const amtCls = isPay ? "pos" : (x.amount > 0 ? "neg" : "pos");
+    const amtTxt = x.amount > 0 ? ((isPay ? "-" : "") + fmt(x.amount)) : "0";
+    return `
     <tr>
       <td><b>${esc(x.name)}</b></td>
-      <td dir="ltr">${esc(x.phone ? formatPhonePretty(x.phone) : "-")}</td>
-      <td class="${x.amount > 0 ? "neg" : "pos"}" style="font-weight:800;">${fmt(x.amount)}</td>
+      <td dir="ltr" style="font-size:0.72rem;">${esc(x.phone ? formatPhonePretty(x.phone) : "-")}</td>
+      <td class="${amtCls}" style="font-weight:800; white-space:nowrap;">${amtTxt}</td>
+      <td style="font-size:0.74rem; color:var(--muted);">${esc(x.note || "-")}</td>
       <td><span class="badge ${x.isNew ? "b-pos" : "b-info"}">${x.isNew ? "جديد" : "موجود"}</span></td>
     </tr>
-  `).join("");
+  `;
+  }).join("");
   const extraNote = items.length > maxShow
-    ? `<tr><td colspan="4" style="text-align:center; color:var(--muted);">... و ${items.length - maxShow} زبون آخر</td></tr>`
+    ? `<tr><td colspan="5" style="text-align:center; color:var(--muted);">... و ${items.length - maxShow} سطر آخر (سيتم استيراد الجميع عند الاعتماد)</td></tr>`
     : "";
   $("impPrevBody").innerHTML = rowsHtml + extraNote;
   openModal("importPreviewModal");
@@ -6828,7 +7011,8 @@ function confirmImportPreview() {
 
   if (payload.kind === "bulkText") {
     let count = 0;
-    payload.items.forEach(item => {
+    const nowTime = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    payload.items.forEach((item, idx) => {
       let c = state.customers.find(x => normAr(x.name) === normAr(item.name));
       if (!c) {
         c = ensureCustomerSchema({ name: item.name, phone: item.phone, limit: item.limit, tx: [] });
@@ -6837,11 +7021,28 @@ function confirmImportPreview() {
           if (sp.cc === "970") c.phone2 = buildFullPhone("972", sp.num);
         }
         state.customers.push(c);
-      } else if (item.phone) {
-        c.phone = item.phone;
+      } else {
+        if (item.phone && !c.phone) {
+          c.phone = item.phone;
+          const sp = splitPhone(item.phone);
+          if (sp.cc === "970" && !c.phone2) c.phone2 = buildFullPhone("972", sp.num);
+        }
+        if (item.limitExplicit && item.limit > 0) c.limit = item.limit;
       }
       if (item.amount > 0) {
-        c.tx.push({ id: uid("t"), type: "debt", amount: item.amount, note: "استيراد قائمة", date: todayStr(), time: "", due: "", by: state.settings.deviceUser || "", ts: Date.now(), updatedAt: Date.now() });
+        const txType = item.type === "pay" ? "pay" : "debt";
+        c.tx.push({
+          id: uid("t"),
+          type: txType,
+          amount: item.amount,
+          note: item.note || (txType === "pay" ? "دفعة (استيراد قائمة)" : "استيراد قائمة"),
+          date: todayStr(),
+          time: nowTime,
+          due: "",
+          by: state.settings.deviceUser || "",
+          ts: Date.now() + idx,
+          updatedAt: Date.now() + idx
+        });
       }
       if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
       count++;
@@ -6885,6 +7086,114 @@ function confirmImportPreview() {
   }
 }
 
+function isLikelyMobileToken(rawTok) {
+  const s = String(rawTok || "").trim().replace(/[\s\-()]/g, "");
+  if (!s || /[^0-9+]/.test(s)) return false;
+  const digits = s.replace(/\D/g, "");
+  if (/^5\d{8}$/.test(digits)) return true;
+  if (/^05\d{8}$/.test(digits)) return true;
+  if (/^(?:00)?97[02]0?5\d{8}$/.test(digits)) return true;
+  return false;
+}
+
+function parseSingleBulkImportLine(rawLine, defaultLimit) {
+  let line = toEnglishDigits(rawLine || "").trim();
+  if (!line) return null;
+  line = line.replace(/^(?:[-•*]+|\d+[.)\-])\s+/, "").trim();
+  if (!line) return null;
+
+  let txType = "debt";
+  const payPref = line.match(/^(?:دفع|دفعة|دفعه|سداد|تسديد|قبض)\s+/);
+  if (payPref) {
+    txType = "pay";
+    line = line.slice(payPref[0].length).trim();
+  }
+
+  let name = "", phoneRaw = "", amount = 0, note = "", limit = defaultLimit || 0, limitExplicit = false;
+
+  const hasDelim = /[|\t,،]/.test(line) || /\s+[-–—]\s+/.test(line);
+  if (hasDelim) {
+    const parts = line
+      .split(/[|\t,،]+|\s+[-–—]\s+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+    if (!parts.length) return null;
+    name = parts[0];
+    const notesParts = [];
+    let amountFound = false;
+
+    for (let i = 1; i < parts.length; i++) {
+      const p = parts[i];
+      if (!phoneRaw && isLikelyMobileToken(p)) {
+        phoneRaw = p;
+        continue;
+      }
+      const numMatch = p.match(/^(-?\d+(?:\.\d+)?)\s*(?:₪|شيكل|شواقل|شاقل)?$/);
+      if (numMatch) {
+        const val = parseFloat(numMatch[1]);
+        if (!amountFound) {
+          if (val < 0) txType = "pay";
+          amount = Math.abs(val);
+          amountFound = true;
+        } else if (!limitExplicit && val >= 0) {
+          limit = val;
+          limitExplicit = true;
+        } else {
+          notesParts.push(p);
+        }
+        continue;
+      }
+      notesParts.push(p);
+    }
+    note = notesParts.join(" — ").trim();
+  } else {
+    const tokens = line.split(/\s+/).filter(Boolean);
+    const nameTokens = [];
+    const noteTokens = [];
+    let seenNumOrPhone = false;
+    let amountFound = false;
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!phoneRaw && isLikelyMobileToken(tok)) {
+        phoneRaw = tok;
+        seenNumOrPhone = true;
+        continue;
+      }
+      const cleanNum = tok.replace(/(?:₪|شيكل|شواقل|شاقل)$/, "");
+      if (!amountFound && /^-?\d+(?:\.\d+)?$/.test(cleanNum)) {
+        const val = parseFloat(cleanNum);
+        if (val < 0) txType = "pay";
+        amount = Math.abs(val);
+        amountFound = true;
+        seenNumOrPhone = true;
+        continue;
+      }
+      if (seenNumOrPhone) {
+        if (/^(?:₪|شيكل|شواقل|شاقل)$/.test(tok) && noteTokens.length === 0) continue;
+        noteTokens.push(tok);
+      } else {
+        nameTokens.push(tok);
+      }
+    }
+    name = nameTokens.join(" ").trim();
+    note = noteTokens.join(" ").trim();
+  }
+
+  if (!name) return null;
+  const sp = splitPhone(phoneRaw);
+  const fullPhone = buildFullPhone(sp.cc, sp.num);
+  return {
+    name,
+    phone: fullPhone,
+    amount: Math.max(0, Math.round((Number(amount) || 0) * 100) / 100),
+    note,
+    type: txType,
+    limit,
+    limitExplicit
+  };
+}
+
 function importBulkText() {
   const el = $("bulkText");
   const normalizedTxt = toEnglishDigits(el.value).trim();
@@ -6895,30 +7204,16 @@ function importBulkText() {
   let skipped = 0;
 
   lines.forEach(line => {
-    const cleanLine = toEnglishDigits(line).trim();
-    let name = "", phone = "", amount = 0, limit = state.settings.defLimit || 0;
-    if (cleanLine.includes("|")) {
-      const p = cleanLine.split("|").map(x => x.trim());
-      name = p[0] || "";
-      phone = p[1] || "";
-      amount = parseFloat(p[2]) || 0;
-      if (p[3]) limit = parseFloat(p[3]) || limit;
-    } else {
-      const m = cleanLine.match(/(\d+(?:\.\d+)?)\s*$/);
-      name = m ? cleanLine.slice(0, m.index).trim() : cleanLine;
-      amount = m ? parseFloat(m[1]) : 0;
-    }
-    if (!name) { skipped++; return; }
-    const sp = splitPhone(phone);
-    const full1 = buildFullPhone(sp.cc, sp.num);
-    const exists = state.customers.some(x => normAr(x.name) === normAr(name));
-    items.push({ name, phone: full1, amount: Math.max(0, amount), limit, isNew: !exists });
+    const parsed = parseSingleBulkImportLine(line, state.settings.defLimit || 0);
+    if (!parsed) { skipped++; return; }
+    const exists = state.customers.some(x => normAr(x.name) === normAr(parsed.name));
+    items.push({ ...parsed, isNew: !exists });
   });
 
   if (!items.length) return showToast("⚠️ لم يتم العثور على أسماء صالحة للاستيراد");
   openImportPreviewModal({
     kind: "bulkText",
-    title: "👁️ معاينة استيراد القائمة النصية",
+    title: `👁️ معاينة استيراد القائمة (${items.length} سطر)`,
     items,
     skippedCount: skipped,
     allowReplace: false,
@@ -6967,6 +7262,7 @@ function renderSettingsPage() {
   $("setShopAddress").value = state.settings.shopAddress || "";
   renderThemeSwatches("themeSwatches", state.settings.themeColor || "#0f766e", setThemeColor);
   updateCloudMetaUI();
+  renderBotSettingsUI();
   updateBiometricUI();
   if ($("auditCountBadge")) $("auditCountBadge").textContent = (state.auditLog || []).length;
   updateAutoLockUI();
@@ -7293,6 +7589,9 @@ async function tryUnlock() {
       state.auditLog = Array.isArray(res.data.auditLog) ? res.data.auditLog : [];
       state.settings.cloudPassphrase = res.data.cloudPassphrase || "";
       state.settings.cloudWorkspace = res.data.cloudWorkspace || "";
+      if (res.data.botSyncKey) state.settings.botSyncKey = res.data.botSyncKey;
+      if (res.data.tgBotToken) state.settings.tgBotToken = res.data.tgBotToken;
+      state.processedBotIds = res.data.processedBotIds || {};
       state._lockedVault = null;
     } else if (state.settings.pinSalt && !runtimePinCryptoKey && window.crypto && crypto.subtle) {
       runtimePinCryptoKey = await deriveLocalPinKey(v, b64ToBytes(state.settings.pinSalt));
@@ -7760,6 +8059,8 @@ async function handleExcelImport(e) {
       name: c.name,
       phone: c.phone,
       amount: calcBalance(c),
+      note: c.tx.length ? `${c.tx.length} حركة` : "-",
+      type: "debt",
       isNew: !state.customers.some(x => normAr(x.name) === normAr(c.name))
     }));
     openImportPreviewModal({
@@ -8452,6 +8753,9 @@ function triggerBiometricUnlock() {
           state.auditLog = Array.isArray(res.data.auditLog) ? res.data.auditLog : [];
           state.settings.cloudPassphrase = res.data.cloudPassphrase || "";
           state.settings.cloudWorkspace = res.data.cloudWorkspace || "";
+          if (res.data.botSyncKey) state.settings.botSyncKey = res.data.botSyncKey;
+          if (res.data.tgBotToken) state.settings.tgBotToken = res.data.tgBotToken;
+          state.processedBotIds = res.data.processedBotIds || {};
           state._lockedVault = null;
         }
         markUserActivity();
@@ -9075,7 +9379,7 @@ async function redeemCodeOnline(rawCode) {
   }
 
   if (!getRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v8.json)" };
+    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v9.json)" };
   }
 
   const serverNow = parseServerNowFromRes(getRes);
@@ -9218,7 +9522,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
   }
   if (!actPutRes || !actPutRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v8.json)" };
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v9.json)" };
   }
 
   // Step B: Permanently bind this code to THIS device ID in /licenses/codes/$code
@@ -9240,7 +9544,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ انقطع الاتصال أثناء ربط الكود بالجهاز، حاول مرة أخرى" };
   }
   if (!bindRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v8.json في Firebase" };
+    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v9.json في Firebase" };
   }
 
   const finalNow = parseServerNowFromRes(bindRes);
@@ -9675,7 +9979,7 @@ async function finishVerifiedPersonalEmailTrial(session) {
   }
 
   if (!actRes.ok) {
-    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v8.json في Firebase";
+    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v9.json في Firebase";
     return;
   }
 
@@ -10443,19 +10747,55 @@ function handleRecognizedVoiceSpeech(transcript) {
   processBot();
 }
 
+function openOfflineVoiceSetupDialog() {
+  uiDialog({
+    title: "🎙️ تفعيل التحدث بدون نت (مرة واحدة فقط)",
+    msg: "ليعمل التعرف الصوتي على جوالك أثناء انقطاع الإنترنت، يحتاج الأندرويد لتحميل حزمة اللغة العربية (بدون إنترنت) مرة واحدة فقط في إعدادات Google:\n\n1. اتصل بالإنترنت واضغط «⚙️ فتح إعدادات الصوت» بالأسفل.\n2. اختر «التعرف على الكلام بلا إنترنت» ← حمّل «العربية».\n3. بعدها سيعمل الميكروفون في التطبيق بدون نت 100%.",
+    okText: "⚙️ فتح إعدادات الصوت",
+    cancelText: "إغلاق",
+    onOk: () => {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.openOfflineVoiceSettings === "function") {
+          window.AndroidBridge.openOfflineVoiceSettings();
+        }
+      } catch (_) {}
+    }
+  });
+}
+
 function startColloquialVoiceInput() {
   if (isVoiceListening) {
     stopColloquialVoiceInput();
     return;
   }
 
-  // 1) Native Android Speech Recognizer Bridge (works reliably inside APK WebView)
+  // 1) Native Android Speech Recognizer Bridge (Online + Offline On-Device SpeechRecognizer)
   try {
     if (window.AndroidBridge && typeof window.AndroidBridge.startVoiceInput === "function") {
+      window.__onNativeVoiceState = function(st, txt) {
+        if (st === "listening" || st === "processing") {
+          setVoiceUiState(true, txt || "🎙️ جاري الاستماع...");
+        }
+      };
+      window.__onNativeVoiceError = function(code) {
+        setVoiceUiState(false);
+        if (code === "OFFLINE_PACK_MISSING") {
+          openOfflineVoiceSetupDialog();
+        } else if (code === "NO_MIC_PERM") {
+          showToast("⚠️ يرجى السماح بصلاحية الميكروفون لاستخدام التحدث الصوتي");
+        } else if (code === "NO_SPEECH") {
+          showToast("⚠️ لم يُسمع صوت واضح — اضغط الميكروفون وتكلم بصوت واضح");
+        } else {
+          showToast("⚠️ تعذّر تشغيل التعرف الصوتي — حاول مجدداً");
+        }
+      };
       window.__onNativeVoiceResult = function(spokenText) {
         handleRecognizedVoiceSpeech(spokenText);
       };
-      setVoiceUiState(true, "🎙️ جاري الاستماع عبر الأندرويد...");
+      const hintTxt = navigator.onLine
+        ? "🎙️ جاري الاستماع عبر الأندرويد..."
+        : "🎙️ جاري الاستماع بدون نت... تكلم الآن";
+      setVoiceUiState(true, hintTxt);
       const started = window.AndroidBridge.startVoiceInput("تكلم بالعامية (مثال: سجل على أحمد 50 شيكل دخان)");
       if (started) return;
       setVoiceUiState(false);
@@ -10473,7 +10813,7 @@ function startColloquialVoiceInput() {
 
   try {
     webSpeechRecog = new SpeechRec();
-    webSpeechRecog.lang = "ar-PS";
+    webSpeechRecog.lang = navigator.onLine ? "ar-PS" : "ar-SA";
     webSpeechRecog.interimResults = false;
     webSpeechRecog.maxAlternatives = 1;
 
@@ -10491,8 +10831,10 @@ function startColloquialVoiceInput() {
       const err = (ev && ev.error) || "";
       if (err === "not-allowed") {
         showToast("⚠️ يرجى السماح بصلاحية الميكروفون من إعدادات المتصفح");
+      } else if (err === "network") {
+        showToast("📴 المتصفح يتطلب إنترنت للصوت — يعمل بدون نت داخل تطبيق الأندرويد بعد تحميل حزمة العربية");
       } else if (err !== "aborted") {
-        showToast("⚠️ تعذّر التقاط الصوت — تأكد من اتصال الإنترنت أو الميكروفون");
+        showToast("⚠️ تعذّر التقاط الصوت — تأكد من الميكروفون وحاول مجدداً");
       }
     };
     webSpeechRecog.onend = () => {
@@ -10508,12 +10850,496 @@ function startColloquialVoiceInput() {
 function stopColloquialVoiceInput() {
   setVoiceUiState(false);
   try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.stopVoiceInput === "function") {
+      window.AndroidBridge.stopVoiceInput();
+    }
+  } catch (_) {}
+  try {
     if (webSpeechRecog) {
       webSpeechRecog.abort();
       webSpeechRecog = null;
     }
   } catch (_) {}
 }
+
+/* ==================== WhatsApp & Telegram Bot Auto-Sync Engine ==================== */
+let botInboxPolling = false;
+let tgDirectPolling = false;
+
+function generateRandomBotKey() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const blk = (n) => {
+    let s = "";
+    const arr = new Uint8Array(n);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+    else for (let i = 0; i < n; i++) arr[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < n; i++) s += chars[arr[i] % chars.length];
+    return s;
+  };
+  return `BOT-${blk(4)}-${blk(4)}-${blk(4)}`;
+}
+
+function getOrCreateBotSyncKey() {
+  if (!state.settings.botSyncKey || !/^BOT-[A-Z0-9-]{8,}$/.test(state.settings.botSyncKey)) {
+    state.settings.botSyncKey = generateRandomBotKey();
+    writeRawStorageSnapshot();
+  }
+  return state.settings.botSyncKey;
+}
+
+function renderBotSettingsUI() {
+  const key = getOrCreateBotSyncKey();
+  if ($("setBotSyncKey")) $("setBotSyncKey").value = key;
+  if ($("setBotSyncEnabled")) $("setBotSyncEnabled").checked = !!state.settings.botSyncEnabled;
+  if ($("setBotAutoCreate")) $("setBotAutoCreate").checked = state.settings.botAutoCreateCustomer !== false;
+  if ($("setTgBotToken")) $("setTgBotToken").value = state.settings.tgBotToken || "";
+  if ($("setTgAllowedIds")) $("setTgAllowedIds").value = state.settings.tgAllowedChatIds || "";
+  if ($("setTgDirectEnabled")) $("setTgDirectEnabled").checked = !!state.settings.tgDirectEnabled;
+  updateBotSyncStatusUI();
+}
+
+function updateBotSyncStatusUI() {
+  const badge = $("botSyncStatusBadge");
+  const meta = $("botSyncMetaLbl");
+  const fbOn = !!state.settings.botSyncEnabled;
+  const tgOn = !!(state.settings.tgDirectEnabled && state.settings.tgBotToken);
+  if (badge) {
+    if (fbOn || tgOn) {
+      badge.className = "badge b-pos";
+      badge.textContent = (fbOn && tgOn) ? "🟢 واتساب + تيليجرام" : (tgOn ? "🟢 تيليجرام مباشر" : "🟢 مزامنة Firebase");
+    } else {
+      badge.className = "badge b-mu";
+      badge.textContent = "غير مفعّل";
+    }
+  }
+  if (meta) {
+    const lastTxt = state.settings.lastBotSyncAt
+      ? `آخر مزامنة للبوت: ${new Date(state.settings.lastBotSyncAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+      : "لم تُستقبل حركات من البوت بعد";
+    meta.textContent = "🤖 " + lastTxt;
+  }
+}
+
+function copyBotSyncKey() {
+  const key = getOrCreateBotSyncKey();
+  copyToClipboardSmart(key, "🔑 تم نسخ مفتاح ربط البوت: " + key);
+}
+
+function regenerateBotSyncKey() {
+  uiDialog({
+    title: "🔄 تجديد مفتاح ربط البوت",
+    msg: "سيتم إنشاء مفتاح ربط جديد وإلغاء المفتاح القديم. ستحتاج لتحديث BOT_KEY في ملف .env للبوت الخارجي. متابعة؟",
+    okText: "نعم، جدّد المفتاح",
+    cancelText: "إلغاء",
+    onOk: () => {
+      state.settings.botSyncKey = generateRandomBotKey();
+      saveState(null, true);
+      renderBotSettingsUI();
+      if (state.settings.botSyncEnabled && navigator.onLine) publishBotCustomerIndex();
+      showToast("🔄 تم توليد مفتاح ربط جديد للبوت");
+    }
+  });
+}
+
+function saveBotIntegrationSettings(notify = false) {
+  state.settings.botSyncKey = getOrCreateBotSyncKey();
+  state.settings.botSyncEnabled = !!($("setBotSyncEnabled") && $("setBotSyncEnabled").checked);
+  state.settings.botAutoCreateCustomer = !!($("setBotAutoCreate") && $("setBotAutoCreate").checked);
+  state.settings.tgBotToken = ($("setTgBotToken") ? $("setTgBotToken").value : "").trim();
+  state.settings.tgAllowedChatIds = ($("setTgAllowedIds") ? $("setTgAllowedIds").value : "").trim();
+  state.settings.tgDirectEnabled = !!($("setTgDirectEnabled") && $("setTgDirectEnabled").checked);
+
+  if (state.settings.tgDirectEnabled && !state.settings.tgBotToken) {
+    state.settings.tgDirectEnabled = false;
+    if ($("setTgDirectEnabled")) $("setTgDirectEnabled").checked = false;
+    showToast("⚠️ أدخل توكن بوت تيليجرام أولاً ثم فعّل الخيار");
+  }
+
+  saveState(null, true);
+  updateBotSyncStatusUI();
+  if (state.settings.botSyncEnabled && navigator.onLine) {
+    publishBotCustomerIndex();
+  }
+  if (notify) {
+    showToast("✅ تم حفظ إعدادات ربط البوت");
+    syncAllBotsNow(false);
+  }
+}
+
+function pruneProcessedBotIds() {
+  const map = state.processedBotIds || {};
+  const keys = Object.keys(map);
+  if (keys.length <= 300) return;
+  keys.sort((a, b) => (Number(map[a]) || 0) - (Number(map[b]) || 0));
+  keys.slice(0, keys.length - 300).forEach(k => delete map[k]);
+}
+
+async function publishBotCustomerIndex() {
+  if (portalMode === "public" || state._lockedVault || !state.settings.botSyncEnabled || !navigator.onLine) return;
+  const db = getCleanRtdbUrl();
+  const key = getOrCreateBotSyncKey();
+  if (!db || !key) return;
+  try {
+    const custMap = {};
+    state.customers.forEach(c => {
+      const k = normAr(c.name);
+      if (k) {
+        custMap[k] = {
+          name: c.name,
+          balance: calcBalance(c),
+          limit: c.limit || 0
+        };
+      }
+    });
+    await fbAuthFetch(`${db}/botInbox/${encodeURIComponent(key)}/_meta.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shopName: state.settings.shopName || "دفتر الديون الذكي",
+        cur: "₪",
+        updatedAt: Date.now(),
+        customers: custMap
+      })
+    }, 10000);
+  } catch (_) {}
+}
+
+function applyIncomingBotTx(entry) {
+  if (!entry) return { ok: false, reason: "empty" };
+  state.processedBotIds = state.processedBotIds || {};
+  const eid = String(entry.id || "");
+  if (eid && state.processedBotIds[eid]) {
+    return { ok: false, reason: "duplicate" };
+  }
+
+  let parsed = null;
+  if (entry.name && Number(entry.amount) > 0) {
+    const sp = splitPhone(entry.phone || "");
+    parsed = {
+      name: String(entry.name).trim(),
+      phone: buildFullPhone(sp.cc, sp.num),
+      amount: Math.round(Math.abs(Number(entry.amount)) * 100) / 100,
+      note: String(entry.note || "").trim(),
+      type: normalizeTxType(entry.type || "debt")
+    };
+  } else if (entry.text) {
+    let rawLine = String(entry.text).trim();
+    let forcedType = null;
+    if (/^(?:خصم|سماح|مسامحة|حسم)\s+/.test(rawLine)) {
+      forcedType = "discount";
+      rawLine = rawLine.replace(/^(?:خصم|سماح|مسامحة|حسم)\s+/, "").trim();
+    }
+    const p = parseSingleBulkImportLine(rawLine, state.settings.defLimit || 0);
+    if (p && p.name && p.amount > 0) {
+      parsed = {
+        name: p.name,
+        phone: p.phone || "",
+        amount: p.amount,
+        note: p.note || "",
+        type: forcedType || p.type || "debt"
+      };
+    }
+  }
+
+  if (!parsed || !parsed.name || !(parsed.amount > 0)) {
+    return { ok: false, reason: "parse_failed" };
+  }
+
+  const qNorm = normAr(parsed.name);
+  let c = state.customers.find(x => normAr(x.name) === qNorm);
+  if (!c) {
+    const partial = state.customers.filter(x => normAr(x.name).includes(qNorm) || qNorm.includes(normAr(x.name)));
+    if (partial.length === 1) c = partial[0];
+  }
+
+  let created = false;
+  if (!c) {
+    if (state.settings.botAutoCreateCustomer === false) {
+      return { ok: false, reason: "not_found", name: parsed.name };
+    }
+    c = ensureCustomerSchema({
+      name: parsed.name,
+      phone: parsed.phone || "",
+      limit: state.settings.defLimit || 0,
+      tx: []
+    });
+    if (parsed.phone) {
+      const sp = splitPhone(parsed.phone);
+      if (sp.cc === "970") c.phone2 = buildFullPhone("972", sp.num);
+    }
+    state.customers.push(c);
+    created = true;
+    recordAuditEvent("add_cust", c.name, `إنشاء زبون تلقائياً عبر ${entry.source === "whatsapp" ? "بوت واتساب" : "بوت تيليجرام"}`, "", `الحد: ${fmt(c.limit)}`);
+  } else if (parsed.phone && !c.phone) {
+    c.phone = parsed.phone;
+    const sp = splitPhone(parsed.phone);
+    if (sp.cc === "970" && !c.phone2) c.phone2 = buildFullPhone("972", sp.num);
+  }
+
+  const srcLabel = entry.source === "whatsapp" ? "🤖 بوت واتساب" : "🤖 بوت تيليجرام";
+  const byLabel = entry.sender ? `${srcLabel} (${entry.sender})` : srcLabel;
+  const now = new Date();
+  const meta = txTypeMeta(parsed.type);
+  const tx = {
+    id: uid("t"),
+    type: parsed.type,
+    amount: parsed.amount,
+    note: parsed.note || (parsed.type === "debt" ? "مضاف عبر البوت" : parsed.type === "discount" ? "خصم عبر البوت" : "دفعة عبر البوت"),
+    date: entry.date && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) ? entry.date : todayStr(),
+    time: now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    due: "",
+    by: byLabel,
+    ts: Number(entry.ts) || Date.now(),
+    updatedAt: Date.now()
+  };
+
+  c.tx.push(tx);
+  c.updatedAt = Date.now();
+  if (c.shareEnabled) state.syncQueue.upserts[c.id] = Date.now();
+  state.settings.txSinceBackup = (state.settings.txSinceBackup || 0) + 1;
+  if (eid) {
+    state.processedBotIds[eid] = Date.now();
+    pruneProcessedBotIds();
+  }
+  recordAuditEvent("add_tx", c.name, `${meta.label} عبر ${srcLabel}: ${fmt(parsed.amount)}${parsed.note ? " (" + parsed.note + ")" : ""}`, "", `${meta.short} ${fmt(parsed.amount)}`);
+
+  return {
+    ok: true,
+    custId: c.id,
+    custName: c.name,
+    balance: calcBalance(c),
+    type: parsed.type,
+    amount: parsed.amount,
+    note: tx.note,
+    created
+  };
+}
+
+async function pollFirebaseBotInbox(manual = false) {
+  if (botInboxPolling || portalMode === "public" || state._lockedVault || !navigator.onLine) return 0;
+  if (!state.settings.botSyncEnabled && !manual) return 0;
+  if (!isSubscriptionActive()) return 0;
+
+  const db = getCleanRtdbUrl();
+  const key = getOrCreateBotSyncKey();
+  if (!db || !key) return 0;
+
+  botInboxPolling = true;
+  let addedCount = 0;
+  try {
+    const res = await fbAuthFetch(`${db}/botInbox/${encodeURIComponent(key)}.json`, { cache: "no-store" }, 10000);
+    if (!res.ok) return 0;
+    const data = await res.json();
+    if (!data || typeof data !== "object") {
+      if (manual) publishBotCustomerIndex();
+      return 0;
+    }
+
+    const keys = Object.keys(data).filter(k => k !== "_meta" && data[k] && typeof data[k] === "object");
+    keys.sort((a, b) => (Number(data[a].ts) || 0) - (Number(data[b].ts) || 0));
+
+    for (const k of keys) {
+      const item = Object.assign({ id: k }, data[k]);
+      const r = applyIncomingBotTx(item);
+      if (r.ok) addedCount++;
+      if (r.ok || r.reason === "duplicate" || r.reason === "parse_failed") {
+        await fbAuthFetch(`${db}/botInbox/${encodeURIComponent(key)}/${encodeURIComponent(k)}.json`, { method: "DELETE" }, 8000).catch(() => {});
+      }
+    }
+
+    if (addedCount > 0) {
+      state.settings.lastBotSyncAt = Date.now();
+      saveState(null);
+      renderAll();
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
+      publishBotCustomerIndex();
+      updateBotSyncStatusUI();
+      showToast(`🤖 تمت مزامنة ${addedCount} حركة جديدة من البوت تلقائياً!`);
+    } else if (manual) {
+      publishBotCustomerIndex();
+    }
+  } catch (_) {} finally {
+    botInboxPolling = false;
+  }
+  return addedCount;
+}
+
+async function sendDirectTelegramReply(token, chatId, text) {
+  try {
+    await fetchWithTimeout(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text })
+    }, 10000);
+  } catch (_) {}
+}
+
+function handleBotQueryCommand(text) {
+  const t = toEnglishDigits(text || "").trim();
+  const low = t.toLowerCase();
+  if (low === "/start" || low === "/help" || low === "مساعدة" || low === "مساعده") {
+    return [
+      `🤖 أهلاً بك في بوت «${state.settings.shopName || "دفتر الديون الذكي"}»`,
+      `أرسل السطر مباشرة ليُحفظ ويتزامن تلقائياً:`,
+      `• دين: أحمد علي 50 خضار وفواكه`,
+      `• دين مع جوال: أحمد علي 0599123456 50 بندورة`,
+      `• دفعة: دفع أحمد علي 50 كاش`,
+      `• خصم: خصم أحمد علي 10 سماح`,
+      `• رصيد زبون: رصيد أحمد علي`,
+      `• ملخص اليوم: ملخص`,
+      `• معرفة معرّفك: /myid`,
+      `💡 يمكنك إرسال عدة أسطر في رسالة واحدة!`
+    ].join("\n");
+  }
+  if (low === "ملخص" || low === "/summary") {
+    const td = todayStr();
+    let dSum = 0, pSum = 0, cnt = 0;
+    state.customers.forEach(c => {
+      c.tx.filter(x => x.date === td).forEach(x => {
+        if (x.type === "debt") dSum += x.amount;
+        else if (x.type === "pay") pSum += x.amount;
+        cnt++;
+      });
+    });
+    const totalAll = state.customers.reduce((a, c) => a + Math.max(0, calcBalance(c)), 0);
+    return `📊 ملخص اليوم (${td}) — ${state.settings.shopName}\n• حركات اليوم: ${cnt}\n• ديون اليوم: ${fmt(dSum)}\n• دفعات اليوم: ${fmt(pSum)}\n• إجمالي الديون القائمة: ${fmt(totalAll)}`;
+  }
+  const balMatch = t.match(/^(?:رصيد|حساب|كم\s+على)\s+(.+)$/);
+  if (balMatch) {
+    const q = normAr(balMatch[1]);
+    const exact = state.customers.filter(c => normAr(c.name) === q);
+    const list = exact.length ? exact : state.customers.filter(c => normAr(c.name).includes(q));
+    if (!list.length) return `⚠️ لم أجد زبوناً باسم «${balMatch[1].trim()}».`;
+    return list.slice(0, 5).map(c => `👤 ${c.name}: الرصيد ${fmt(calcBalance(c))}`).join("\n");
+  }
+  return null;
+}
+
+async function pollDirectTelegramBot(manual = false) {
+  if (tgDirectPolling || portalMode === "public" || state._lockedVault || !navigator.onLine) return 0;
+  const token = (state.settings.tgBotToken || "").trim();
+  if (!token || (!state.settings.tgDirectEnabled && !manual)) return 0;
+  if (!isSubscriptionActive()) return 0;
+
+  tgDirectPolling = true;
+  let addedCount = 0;
+  try {
+    const offset = (Number(state.settings.tgLastUpdateId) || 0) + 1;
+    const url = `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?offset=${offset}&timeout=0&allowed_updates=%5B%22message%22%5D`;
+    const res = await fetchWithTimeout(url, { cache: "no-store" }, 10000);
+    if (!res.ok) return 0;
+    const json = await res.json();
+    if (!json || !json.ok || !Array.isArray(json.result) || !json.result.length) return 0;
+
+    const allowedRaw = String(state.settings.tgAllowedChatIds || "").trim();
+    const allowedSet = allowedRaw
+      ? new Set(allowedRaw.split(/[\s,،]+/).map(x => x.trim()).filter(Boolean))
+      : null;
+
+    for (const upd of json.result) {
+      if (upd.update_id > (Number(state.settings.tgLastUpdateId) || 0)) {
+        state.settings.tgLastUpdateId = upd.update_id;
+      }
+      const msg = upd.message;
+      if (!msg || !msg.text || !msg.chat) continue;
+      const chatId = String(msg.chat.id);
+      const fromId = msg.from ? String(msg.from.id) : chatId;
+      const senderName = msg.from ? [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ").trim() : "";
+      const txt = String(msg.text).trim();
+
+      if (txt.toLowerCase() === "/myid") {
+        await sendDirectTelegramReply(token, chatId, `🆔 معرّف حسابك في تيليجرام هو:\n${fromId}\n(انسخه وضعه في خانة المعرّف المسموح داخل التطبيق لحماية البوت)`);
+        continue;
+      }
+
+      if (allowedSet && !allowedSet.has(chatId) && !allowedSet.has(fromId)) {
+        await sendDirectTelegramReply(token, chatId, "🚫 غير مصرح لهذا الحساب باستخدام بوت الدفتر.");
+        continue;
+      }
+
+      const cmdReply = handleBotQueryCommand(txt);
+      if (cmdReply) {
+        await sendDirectTelegramReply(token, chatId, cmdReply);
+        continue;
+      }
+
+      const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const replies = [];
+      lines.forEach((line, idx) => {
+        const r = applyIncomingBotTx({
+          id: `tg_${upd.update_id}_${idx}`,
+          source: "telegram",
+          text: line,
+          sender: senderName,
+          ts: (msg.date ? msg.date * 1000 : Date.now()) + idx
+        });
+        if (r.ok) {
+          addedCount++;
+          const m = txTypeMeta(r.type);
+          replies.push(`✅ ${m.label} ${fmt(r.amount)} — ${r.custName}${r.note ? " (" + r.note + ")" : ""}\n   الرصيد الحالي: ${fmt(r.balance)}`);
+        } else if (r.reason === "not_found") {
+          replies.push(`⚠️ الزبون «${r.name}» غير موجود (فعّل خيار الإنشاء التلقائي في الإعدادات)`);
+        } else if (r.reason === "parse_failed") {
+          replies.push(`⚠️ لم أفهم: «${line}» — اكتب: الاسم المبلغ الملاحظة`);
+        }
+      });
+
+      if (replies.length) {
+        await sendDirectTelegramReply(token, chatId, replies.join("\n\n"));
+      }
+    }
+
+    if (addedCount > 0) {
+      state.settings.lastBotSyncAt = Date.now();
+      saveState(null);
+      renderAll();
+      flushSyncQueue({ notifyOnSuccess: false, silentIfNoDb: true });
+      publishBotCustomerIndex();
+      updateBotSyncStatusUI();
+      showToast(`✈️ تمت مزامنة ${addedCount} حركة من بوت تيليجرام!`);
+    } else {
+      writeRawStorageSnapshot();
+    }
+  } catch (_) {} finally {
+    tgDirectPolling = false;
+  }
+  return addedCount;
+}
+
+async function testDirectTelegramBot() {
+  saveBotIntegrationSettings(false);
+  const token = (state.settings.tgBotToken || "").trim();
+  if (!token) return showToast("⚠️ الصق توكن بوت تيليجرام من @BotFather أولاً");
+  if (!navigator.onLine) return showToast("📴 يرجى الاتصال بالإنترنت للفحص");
+  showToast("⏳ جاري فحص اتصال بوت تيليجرام...");
+  try {
+    const res = await fetchWithTimeout(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`, { cache: "no-store" }, 10000);
+    const data = await res.json();
+    if (data && data.ok && data.result) {
+      showToast(`✅ البوت يعمل بنجاح: @${data.result.username}`);
+    } else {
+      showToast("❌ التوكن غير صحيح — تأكد من نسخه كاملاً من @BotFather");
+    }
+  } catch (_) {
+    showToast("⚠️ تعذّر الاتصال بـ Telegram API — تحقق من الإنترنت");
+  }
+}
+
+async function syncAllBotsNow(manual = false) {
+  if (manual && !navigator.onLine) return showToast("📴 يرجى الاتصال بالإنترنت للمزامنة");
+  if (manual) saveBotIntegrationSettings(false);
+  const c1 = await pollFirebaseBotInbox(manual);
+  const c2 = await pollDirectTelegramBot(manual);
+  if (manual && c1 === 0 && c2 === 0) {
+    showToast("✅ لا توجد رسائل جديدة في صندوق البوت حالياً");
+  }
+}
+
+setInterval(() => {
+  if (document.hidden || !navigator.onLine || portalMode === "public" || state._lockedVault) return;
+  if (state.settings.botSyncEnabled) pollFirebaseBotInbox(false);
+  if (state.settings.tgDirectEnabled && state.settings.tgBotToken) pollDirectTelegramBot(false);
+}, 10000);
 
 /* ==================== App Bootstrap ==================== */
 (function init() {
@@ -10556,6 +11382,9 @@ function stopColloquialVoiceInput() {
   }
   if (state.settings.multiDeviceAuto && navigator.onLine) {
     setTimeout(() => syncMultiDeviceNow(false), 1400);
+  }
+  if (navigator.onLine && (state.settings.botSyncEnabled || (state.settings.tgDirectEnabled && state.settings.tgBotToken))) {
+    setTimeout(() => syncAllBotsNow(false), 1800);
   }
 })();
 </script>
