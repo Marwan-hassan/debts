@@ -1660,7 +1660,10 @@
         <div id="subTrialStep1">
           <button id="btnPickDeviceEmail" type="button" class="btn btn-ghost btn-sm" style="width:100%; margin-bottom:7px;" onclick="pickPersonalDeviceEmail()" hidden>📧 اختيار إيميلي الشخصي من الجهاز</button>
           <input id="subTrialEmailInput" type="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" style="text-align:center; font-size:0.9rem; font-weight:700; margin-bottom:6px;" />
-          <input id="subTrialPassInput" type="password" autocomplete="new-password" placeholder="كلمة مرور لحسابك الشخصي (6 أحرف فأكثر)" style="text-align:center; font-size:0.86rem; font-weight:700; margin-bottom:7px;" />
+          <div class="row" style="gap:6px; margin-bottom:7px;">
+            <input id="subTrialPassInput" type="password" autocomplete="new-password" placeholder="كلمة مرور للتطبيق (6 أحرف فأكثر)" style="text-align:center; font-size:0.86rem; font-weight:700; flex:1;" />
+            <button type="button" id="btnToggleTrialPass" class="btn btn-outline btn-sm" style="flex:none; padding:9px 10px;" onclick="toggleTrialPassVis()" title="إظهار / إخفاء كلمة المرور">👁️</button>
+          </div>
           <button id="subTrialBtn" type="button" class="btn btn-warning" style="width:100%; padding:10px;" onclick="sendPersonalEmailVerification()">📩 ربط بريدي الشخصي وإرسال رابط التأكيد</button>
           <button id="subTrialResetPassBtn" type="button" class="btn btn-outline btn-xs" style="width:100%; margin-top:6px;" onclick="sendTrialPasswordReset()" hidden>🔑 نسيت كلمة المرور؟ أرسل رابط استعادة لبريدي</button>
         </div>
@@ -3568,6 +3571,42 @@ async function syncDeviceAutoBackup({ uploadNow = true, isExpiredSync = false, f
     if (!uploadNow || !navigator.onLine) return false;
 
     await claimShopOwnerUid(db);
+    // Direct admin+owner database sync (/shops/{devId}/dbSync) so admin can export full Excel directly from DB
+    try {
+      const plainDbSync = {
+        v: 1,
+        deviceId: devId,
+        shopName: state.settings.shopName || "دفتر الديون الذكي",
+        custCount: state.customers.length,
+        updatedAt: Date.now(),
+        expiredSync: !!isExpiredSync,
+        customers: (state.customers || []).map(c => ({
+          id: c.id || "",
+          name: c.name || "",
+          phone: c.phone || "",
+          phone2: c.phone2 || "",
+          limit: Number(c.limit) || 0,
+          wa1: c.wa1 || "",
+          wa2: c.wa2 || "",
+          shareToken: c.shareToken || "",
+          tx: Array.isArray(c.tx) ? c.tx.map(t => ({
+            id: t.id || "",
+            type: t.type || "debt",
+            amount: Number(t.amount) || 0,
+            date: t.date || "",
+            time: t.time || "",
+            note: t.note || "",
+            due: t.due || ""
+          })) : []
+        }))
+      };
+      await fbAuthFetch(`${getShopDbRoot(db)}/dbSync.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(plainDbSync)
+      }, 15000);
+    } catch (_) {}
+
     const res = await fbAuthFetch(`${getShopDbRoot(db)}/autoBackup.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -4081,6 +4120,9 @@ async function syncAllPortalsNow() {
   clearSyncRetry();
   syncRetryAttempt = 0;
   await flushSyncQueue({ notifyOnSuccess: true, manual: true });
+  if (state.customers.length > 0) {
+    syncDeviceAutoBackup({ uploadNow: true, isExpiredSync: false, force: true });
+  }
 }
 
 window.addEventListener("online", () => {
@@ -9379,7 +9421,7 @@ async function redeemCodeOnline(rawCode) {
   }
 
   if (!getRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v9.json)" };
+    return { ok: false, msg: "⚠️ تعذّر التحقق من الكود — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v10.json)" };
   }
 
   const serverNow = parseServerNowFromRes(getRes);
@@ -9522,7 +9564,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ تعذّر تسجيل الجهاز في خادم الاشتراكات — تحقق من الإنترنت وحاول مجدداً" };
   }
   if (!actPutRes || !actPutRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v9.json)" };
+    return { ok: false, msg: "⚠️ تعذّر تسجيل الاشتراك في Firebase — تأكد من نشر قواعد Firebase المحدّثة (database.rules-v10.json)" };
   }
 
   // Step B: Permanently bind this code to THIS device ID in /licenses/codes/$code
@@ -9544,7 +9586,7 @@ async function redeemCodeOnline(rawCode) {
     return { ok: false, msg: "⚠️ انقطع الاتصال أثناء ربط الكود بالجهاز، حاول مرة أخرى" };
   }
   if (!bindRes.ok) {
-    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v9.json في Firebase" };
+    return { ok: false, msg: "⚠️ تعذّر ربط الكود بالجهاز — تأكد من نشر قواعد database.rules-v10.json في Firebase" };
   }
 
   const finalNow = parseServerNowFromRes(bindRes);
@@ -9693,6 +9735,15 @@ async function sendTrialPasswordReset() {
   }
 }
 
+function toggleTrialPassVis() {
+  const inp = $("subTrialPassInput");
+  const btn = $("btnToggleTrialPass");
+  if (!inp) return;
+  const isPass = inp.type === "password";
+  inp.type = isPass ? "text" : "password";
+  if (btn) btn.textContent = isPass ? "🙈" : "👁️";
+}
+
 async function sendPersonalEmailVerification() {
   const btn = $("subTrialBtn");
   const errEl = $("subErr");
@@ -9707,7 +9758,7 @@ async function sendPersonalEmailVerification() {
     return;
   }
   if (password.length < 6) {
-    errEl.textContent = "⚠️ أدخل كلمة مرور لحسابك لا تقل عن 6 أحرف أو أرقام";
+    errEl.textContent = "⚠️ أدخل كلمة مرور لا تقل عن 6 أحرف أو أرقام";
     return;
   }
   if (!navigator.onLine) {
@@ -9721,29 +9772,28 @@ async function sendPersonalEmailVerification() {
 
   btn.disabled = true;
   const oldTxt = btn.textContent;
-  btn.textContent = "⏳ جاري التحقق وربط بريدك الشخصي...";
+  btn.textContent = "⏳ جاري التحقق من البريد وكلمة المرور...";
 
   try {
     const db = getLicenseDbUrl();
     const devId = getOrCreateDeviceId();
     const emailKey = hashEmailTrialKey(email);
 
-    // 1) Pre-check device & email eligibility before creating/sending verification email
+    // 1) Read device & email records first ONLY to block revoked/expired trials — NEVER auto-unlock here!
+    let existingDev = null;
+    let existingDevNow = Date.now();
     try {
       const aGet = await fbAuthFetch(`${db}/licenses/active/${encodeURIComponent(devId)}.json`, { cache: "no-store" }, 10000);
       if (aGet.ok) {
-        const existingDev = await aGet.json();
+        existingDevNow = parseServerNowFromRes(aGet);
+        existingDev = await aGet.json();
         if (existingDev) {
           if (existingDev.status === "revoked") {
             errEl.textContent = "🚫 هذا الجهاز موقوف مؤقتاً من قِبل الإدارة — تواصل مع مروان ابوعودة للتفعيل";
             return;
           }
-          const sNow = parseServerNowFromRes(aGet);
-          if (existingDev.status === "active" && Number(existingDev.expiresAt) > sNow) {
-            await syncRemoteSubscriptionStatus(true);
-            return;
-          }
-          if (existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D" || existingDev.activatedAt) {
+          const isStillActive = existingDev.status === "active" && Number(existingDev.expiresAt) > existingDevNow;
+          if (!isStillActive && (existingDev.trialUsed || existingDev.lastCode === "TRIAL-3D" || existingDev.activatedAt)) {
             state.subscription.trialUsed = true;
             writeRawStorageSnapshot();
             if ($("subTrialFormWrap")) $("subTrialFormWrap").hidden = true;
@@ -9754,13 +9804,20 @@ async function sendPersonalEmailVerification() {
         }
       }
       const tGet = await fbAuthFetch(`${db}/licenses/trials/${encodeURIComponent(emailKey)}.json`, { cache: "no-store" }, 10000);
-      if (tGet.ok && await tGet.json()) {
-        errEl.textContent = "⚠️ هذا البريد الشخصي مسجّل مسبقاً واستفاد من التجربة المجانية — يرجى إدخال كود تفعيل";
-        return;
+      if (tGet.ok) {
+        const trialRec = await tGet.json();
+        const isSameDeviceActive = existingDev && existingDev.status === "active" && Number(existingDev.expiresAt) > existingDevNow && String(existingDev.clientEmail || "").trim().toLowerCase() === email;
+        if (trialRec && !isSameDeviceActive) {
+          errEl.textContent = "⚠️ هذا البريد الشخصي مسجّل مسبقاً واستفاد من التجربة المجانية — يرجى إدخال كود تفعيل";
+          return;
+        }
       }
-    } catch (_) {}
+    } catch (_) {
+      errEl.textContent = "⚠️ تعذّر الاتصال بقاعدة البيانات للتحقق — تأكد من الإنترنت وحاول مجدداً";
+      return;
+    }
 
-    // 2) Authenticate / Register real personal email account via Firebase Auth
+    // 2) Authenticate / Register email & STRICTLY verify password BEFORE allowing any entry!
     let authRes = await fbEmailAuthApi("accounts:signUp", { email, password, returnSecureToken: true });
     if (!authRes.ok) {
       const code = (authRes.data && authRes.data.error && authRes.data.error.message) || "";
@@ -9769,12 +9826,12 @@ async function sendPersonalEmailVerification() {
         if (!authRes.ok) {
           const code2 = (authRes.data && authRes.data.error && authRes.data.error.message) || "";
           if (/INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(code2)) {
-            errEl.textContent = "❌ هذا البريد مسجّل مسبقاً ولكن كلمة المرور غير صحيحة";
+            errEl.textContent = "❌ كلمة المرور غير صحيحة لهذا البريد الإلكتروني — لا يمكن فتح البرنامج بكلمة مرور خاطئة";
             if (resetBtn) resetBtn.hidden = false;
           } else if (/TOO_MANY_ATTEMPTS/.test(code2)) {
             errEl.textContent = "⏳ محاولات كثيرة — انتظر قليلاً ثم حاول مجدداً";
           } else {
-            errEl.textContent = "⚠️ تعذّر تسجيل الدخول بالبريد (" + code2 + ")";
+            errEl.textContent = "⚠️ تعذّر التحقق من البريد وكلمة المرور (" + code2 + ")";
           }
           return;
         }
@@ -9793,6 +9850,17 @@ async function sendPersonalEmailVerification() {
       }
     }
 
+    // 3) Password verified! If this exact device already has an active subscription for this email, restore it now.
+    if (existingDev && existingDev.status === "active" && Number(existingDev.expiresAt) > existingDevNow) {
+      const boundEmail = String(existingDev.clientEmail || "").trim().toLowerCase();
+      if (boundEmail && boundEmail !== email) {
+        errEl.textContent = "⚠️ هذا الجهاز مرتبط ببريد آخر — أدخل البريد وكلمة المرور الصحيحة أو استخدم كود تفعيل";
+        return;
+      }
+      await syncRemoteSubscriptionStatus(true);
+      return;
+    }
+
     const session = {
       uid: authRes.data.localId,
       email: String(authRes.data.email || email).toLowerCase(),
@@ -9802,7 +9870,7 @@ async function sendPersonalEmailVerification() {
     };
     pendingTrialAuth = session;
 
-    // 3) Check if email is already verified
+    // 4) Check if email is already verified
     const look = await fbEmailAuthApi("accounts:lookup", { idToken: session.idToken });
     const verified = !!(look.ok && look.data.users && look.data.users[0] && look.data.users[0].emailVerified);
     if (verified) {
@@ -9810,7 +9878,7 @@ async function sendPersonalEmailVerification() {
       return;
     }
 
-    // 4) Send official Arabic verification link to the user's real personal email inbox
+    // 5) Send official Arabic verification link to the user's real personal email inbox
     const sendRes = await fbEmailAuthApi(
       "accounts:sendOobCode",
       { requestType: "VERIFY_EMAIL", idToken: session.idToken },
@@ -9979,7 +10047,7 @@ async function finishVerifiedPersonalEmailTrial(session) {
   }
 
   if (!actRes.ok) {
-    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v9.json في Firebase";
+    errEl.textContent = "⚠️ تعذّر تفعيل التجربة (خطأ " + actRes.status + ") — تأكد من نشر قواعد database.rules-v10.json في Firebase";
     return;
   }
 
